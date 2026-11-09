@@ -56,6 +56,40 @@ ABBREVIATIONS = {
 }
 _PO_BOX = re.compile(r"\b(P O|POST OFFICE|PO) BOX\b")
 
+# Country spellings found in FCC's files, mapped to the ISO 3166-1 codes GLEIF uses, so the
+# same address hashes alike in both sources. Unlisted spellings are kept as written.
+COUNTRY_CODES = {
+    "UNITED STATES": "US", "USA": "US", "UNITED STATES OF AMERICA": "US", "CANADA": "CA",
+    "CAN": "CA", "UNITED KINGDOM": "GB", "NETHERLANDS": "NL", "CAYMAN ISLANDS": "KY",
+    "LUXEMBOURG": "LU", "JAPAN": "JP", "GERMANY": "DE", "SWEDEN": "SE", "AUSTRALIA": "AU",
+    "IRELAND": "IE", "AFGHANISTAN": "AF", "BERMUDA": "BM", "SINGAPORE": "SG", "MEXICO": "MX",
+    "SAUDI ARABIA": "SA", "PHILIPPINES": "PH", "PHILI": "PH", "VIRGIN ISLANDS BRITISH": "VG",
+    "SPAIN": "ES", "NEW ZEALAND": "NZ", "FIJI": "FJ", "HONG KONG": "HK",
+    "CHRISTMAS ISLAND": "CX", "CHINA": "CN", "FRANCE": "FR", "UNITED ARAB EMIRATES": "AE",
+    "KOREA SOUTH": "KR", "PANAMA": "PA", "DENMARK": "DK", "SWITZERLAND": "CH", "KUWAIT": "KW",
+    "NORWAY": "NO", "UNITED STATES MINOR ISLANDS": "UM", "BAHRAIN": "BH", "INDIA": "IN",
+    "NETHERLANDS ANTILLES": "AN", "HUNGARY": "HU", "INDONESIA": "ID", "ISRAEL": "IL",
+    "PUERTO RICO": "PR", "THAILAND": "TH", "FINLAND": "FI", "MALTA": "MT", "VENEZUELA": "VE",
+    "CYPRUS": "CY", "BAHAMAS": "BS", "SAINT LUCIA": "LC", "MAURITIUS": "MU", "GUAM": "GU",
+}  # fmt: skip
+
+
+def country_code(country: str | None) -> str:
+    """ISO 3166-1 alpha-2 code for a country as written; blank means US (FCC leaves domestic
+    addresses blank)."""
+    co = standardize(country)
+    if not co:
+        return "US"
+    return COUNTRY_CODES.get(co, co)
+
+
+def region_code(region: str | None) -> str:
+    """State/region without an ISO 3166-2 country prefix (GLEIF "US-NY" -> "NY")."""
+    reg = (region or "").strip()
+    if len(reg) > 3 and reg[2] == "-" and reg[:2].isalpha():
+        reg = reg[3:]
+    return standardize(reg)
+
 
 def load_or_create_key(path: Path | None = None) -> bytes:
     """Read the installation's key, creating a random one (user-only permissions) if absent."""
@@ -114,19 +148,18 @@ def hash_address(
     country: str | None,
 ) -> AddressHashes:
     """Hash an address at three levels. A level whose parts are missing gets no hash, so a
-    blank never matches another blank."""
-    st, st2, ci = standardize(street), standardize(street2), standardize(city)
-    sta, z = standardize(state), zip5(zip_code)
-    co = standardize(country)
-    if co in ("", "UNITED STATES", "USA", "UNITED STATES OF AMERICA"):
-        co = "US"
+    blank never matches another blank. Street and line 2 are hashed as one line, and the
+    country and region are reduced to codes, so FCC's and GLEIF's layouts hash alike."""
+    st = " ".join(p for p in (standardize(street), standardize(street2)) if p)
+    ci, sta, z = standardize(city), region_code(state), zip5(zip_code)
+    co = country_code(country)
 
     def h(level: str, *parts: str) -> str:
         msg = "|".join((level, *parts)).encode()
         return hmac.new(key, msg, hashlib.sha256).hexdigest()
 
     return AddressHashes(
-        full=h("full", st, st2, ci, sta, z, co) if st and (ci or z) else None,
+        full=h("full", st, ci, sta, z, co) if st and (ci or z) else None,
         zip=h("zip", z, co) if z else None,
         city=h("city", ci, sta, co) if ci else None,
     )

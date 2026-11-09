@@ -56,30 +56,35 @@ Deadlines: full paper draft due **Dec 1, 2026**; final paper (plus current tool 
 - [x] Update `docs/architecture.md` for ULS and GLEIF ingestion
 - [x] Optional: run tests in GitHub Actions
 
-## Week 5 — Nov 2–8: Entity matching
+## Week 5 — Nov 2–12: Entity matching (extended from Nov 8)
+- [x] Confirm or change unlogged judgment calls from Nov 2: timing uses the closest pair of events, ties count as "as close", groups over 200k pairs are sampled; exhibits count as ownership-related by FCC code I/N or title words (owner, interest, disclosable, chart, shareholder, partner, member, control) (all confirmed 2026-11-06)
 - [ ] User: download the P3/P4 exhibits by hand and import them (`python -m teleownermap.exhibits`)
-- [ ] Timing evidence display for linked pairs (needs week-5 links)
-- [ ] Promote GLEIF companies matched to FCC entities (`gleif.promote`)
-- [ ] Link each company's multiple FRNs with evidence ("possibly same"); records sharing one FRN are one entity (moved from weeks 3–4)
-- [ ] Splink model across FCC, Form 602, GLEIF records
-- [ ] Transliteration-aware name comparison; name-frequency weighting
-- [ ] "Possibly same" links with evidence for and against; ranked candidates; never auto-chained
+- [x] Timing evidence for linked pairs (`python -m teleownermap.matching timing MATCH_ID --auction ID`)
+- [x] Promote GLEIF companies matched to FCC entities (`gleif.promote`, top 5 candidates + parent chains)
+- [x] Link each company's multiple FRNs with evidence ("possibly same"); records sharing one FRN are one entity (moved from weeks 3–4)
+- [x] Splink model across FCC, Form 602, GLEIF records (three models; name weights set by hand after EM failed)
+- [x] Transliteration-aware name comparison; name-frequency weighting
+- [x] "Possibly same" links with evidence for and against; ranked candidates; never auto-chained
+- [x] Fix cross-source address hashing and rebuild the database
+- [x] "Shares contact details" evidence kept apart from "possibly same"; flag FRNs carrying unrelated names
 - [ ] Revisit: cross-source entity-type conflicts (first source loaded currently wins) and which GLEIF columns staging keeps
-- [ ] Hand-label a sample of match pairs; measure match accuracy
-- [ ] Metrics with and without unverified top matches
+- [ ] User: hand-label ~200 match pairs (`python -m teleownermap.matching sample`, then `label`); `evaluate` measures match accuracy
+- [ ] If labeled precision is poor: learn the name weights from a separate set of training labels
+- [x] Metrics with and without unverified top matches (`metrics/from_db.py`)
+- [ ] Update `docs/architecture.md` and the schema figure (`scripts/make_figures.py` lacks tables added since Oct 26)
 
-## Week 6 — Nov 9–15: Evaluation
+## Week 6 — Nov 13–19: Evaluation
 - [ ] Case-study reconstruction (owner-revealing documents hidden), held-out cases last
 - [ ] Planted structures in a separate, clearly marked data copy
 - [ ] Negative controls (large + small legitimate carriers)
 - [ ] Results tables and figures for the paper
 
-## Week 7 — Nov 16–22: Web app + user-friendly deliverables
+## Week 7 — Nov 20–22: User-friendly deliverables (squeezed; web app may slip past the deadline)
 - [ ] Tidy Python library API: search by licensee/FRN and by person
-- [ ] Web app (Cytoscape.js graph view): search, owner probabilities, evidence trail, "possible match, unverified" labels, toggle for unverified matches
-- [ ] Docker one-command setup
 - [ ] Step-by-step `SETUP.md` for non-technical users (8 GB RAM, ~20 GB disk)
 - [ ] Draft `ASSUMPTIONS.md` from `decisions.md`
+- [ ] Web app (Cytoscape.js graph view): search, owner probabilities, evidence trail, "possible match, unverified" labels, toggle for unverified matches
+- [ ] Docker one-command setup
 
 ## Week 8 — Nov 23–29: Paper (Thanksgiving Nov 26)
 - [ ] Update Methods (from `methodology.md`) and write Results (user has been writing throughout)

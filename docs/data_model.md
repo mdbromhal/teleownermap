@@ -176,8 +176,27 @@ Why an inferred link exists.
 | commonness | How many entities share this attribute (a boutique agent shared by 3 means more than one shared by 300,000) |
 | record_ids | Source records |
 
+### `shared_contacts`
+FRN entities that share an address, phone or email, one row per shared value (keyed hash only). Sharing contact details means entities are related (affiliates, one office, one law firm or consultant), not that they are the same, so these are evidence only: never a "possibly same" match and never pooled in the metrics. Rebuilt on every matching run.
+
+| Column | Meaning |
+|---|---|
+| kind | `address`, `phone` or `email` |
+| hash | The shared keyed hash (never the value) |
+| entity_ids | Every FRN entity with this value |
+| commonness | How many entities share it (a phone shared by 3 says more than one shared by 3,000) |
+| record_ids | Source records |
+
+### `frn_name_conflicts`
+FRNs whose FCC records carry names that aren't similar to each other (Jaro-Winkler < 0.88 after normalization): the company was renamed, or one FRN is used for several organizations (e.g. a state holding licenses in its cities' names). The FRN stays one entity; matches involving it carry a zero-weight "Flag" evidence row. Rebuilt on every matching run.
+
+| Column | Meaning |
+|---|---|
+| entity_id | The FRN entity |
+| names | Every name its FCC records give |
+
 ### `match_links`
-"Possibly same" pairs. Never chained automatically; never merged.
+"Possibly same" pairs with at least fairly similar names. Never chained automatically; never merged. One row per entry in an entity's candidate dropdown (top 5, match weight above 0), so a pair of FRN entities appears once in each one's list.
 
 | Column | Meaning |
 |---|---|

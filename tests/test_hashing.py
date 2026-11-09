@@ -22,6 +22,16 @@ def test_formatting_differences_still_match():
     assert addr() == addr(street="611 valley club dr.", zip_code="83333", country="")
 
 
+def test_fcc_and_gleif_layouts_hash_alike():
+    """FCC splits street/line 2 and writes "Japan" or "NY"; GLEIF joins every line into one
+    street and uses ISO codes ("JP", "US-NY")."""
+    fcc = addr(street="611 Valley Club Drive", street2="Suite 200", state="NY", country="USA")
+    gleif = addr(street="611 Valley Club Drive, Suite 200", state="US-NY", country="US")
+    assert fcc == gleif
+    assert addr(country="Japan") == addr(country="JP") == addr(country="JAPAN")
+    assert addr(country="Japan").city != addr().city
+
+
 def test_levels_match_independently():
     other_street = addr(street="1 Main St")
     assert other_street.full != addr().full

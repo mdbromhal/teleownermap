@@ -1,0 +1,267 @@
+"""End-to-end matching on a synthetic database: FRN companies, a few duplicated under a second
+FRN, most also registered in GLEIF (some under a native-script or reordered name), and
+sibling companies that differ only in legal form."""
+
+import random
+
+import pytest
+
+from teleownermap.ingest.hashing import hash_address
+from teleownermap.matching import shared
+from teleownermap.matching.prepare import build_inputs, latest_gleif_sources
+from teleownermap.matching.run import run_all
+from teleownermap.schema import connect
+
+KEY = b"k" * 32
+WORDS = ["Alpine", "Beacon", "Cedar", "Delta", "Echo", "Falcon", "Granite", "Harbor", "Iris",
+         "Juniper", "Keystone", "Lakeside", "Meridian", "Northstar", "Orchid", "Pioneer",
+         "Quarry", "Ridge", "Summit", "Tidewater", "Union", "Valley", "Willow",
+         "Yukon"]  # fmt: skip
+KINDS = ["Wireless", "Telecom", "Communications", "Cellular", "Networks", "Broadband"]
+STATES = ["NY", "TX", "CA", "IL", "NC", "WA", "FL", "OH"]
+N = 150
+LEI2, RR, REPEX = (f"gleif_golden_copy/2026-10-30/{k}" for k in ("lei2", "rr", "repex"))
+
+
+def _addr(rng, i):
+    state = STATES[i % len(STATES)]
+    return dict(street=f"{rng.randint(1, 9999)} Main St", street2=None, city=f"Town{i % 40}",
+                state=state, zip_code=f"{10000 + i * 37:05d}", country="US")  # fmt: skip
+
+
+def build_db():
+    rng = random.Random(1)
+    con = connect()
+    for sid, stype in (("fcc", "fcc_uls_bulk"), (LEI2, "gleif_golden_copy"),
+                       (RR, "gleif_golden_copy"), (REPEX, "gleif_golden_copy")):  # fmt: skip
+        con.execute(
+            "INSERT INTO sources (source_id, source_type, retrieved_at, sha256, "
+            "snapshot_label) VALUES (?, ?, now(), 'x', '2026-10-30')",
+            [sid, stype],
+        )
+    names = set()
+    while len(names) < N:
+        names.add(f"{rng.choice(WORDS)} {rng.choice(WORDS)} {rng.choice(KINDS)}")
+    names = sorted(names)
+    frn = 0
+
+    def fcc_entity(name, a, etype="company"):
+        nonlocal frn
+        frn += 1
+        eid = f"frn:{frn:010d}"
+        rid = f"fcc:{frn}"
+        con.execute("INSERT INTO records VALUES (?, 'fcc', 'x', NULL, 't')", [rid])
+        con.execute("INSERT INTO entities (entity_id, entity_type) VALUES (?, ?)", [eid, etype])
+        h = hash_address(KEY, **a)
+        for attr, value, full in (("name", name, None), ("address", "x", h.full),
+                                  ("phone", "p", f"phone{frn % 97}")):  # fmt: skip
+            con.execute(
+                "INSERT INTO attributes (attribute_id, entity_id, name, value, hmac_full, "
+                "hmac_zip, hmac_city, record_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                [f"{rid}/{attr}", eid, attr, value, full,
+                 h.zip if attr == "address" else None, h.city if attr == "address" else None,
+                 rid],
+            )  # fmt: skip
+        return eid
+
+    truth = {}
+    for i, name in enumerate(names):
+        a = _addr(rng, i)
+        eid = fcc_entity(f"{name}, Inc.", a)
+        if i % 10 == 0:  # same company under a second FRN, name typed differently
+            fcc_entity(f"{name.upper()} INC", a)
+        if i % 4 != 3:  # registered in GLEIF, with a parent
+            lei = f"LEI{i:017d}"
+            truth[eid] = f"lei:{lei}"
+            gl_name = f"{name} Incorporated" if i % 3 else f"{name}, Inc."
+            h = hash_address(KEY, **{**a, "street": a["street"] + ", Floor 2",
+                                     "state": f"US-{a['state']}"})  # fmt: skip
+            con.execute(
+                "INSERT INTO gleif_entities (source_id, lei, line, legal_name, other_names, "
+                "category, registration_status, legal_country, legal_hmac_full, "
+                "legal_hmac_zip, legal_hmac_city) VALUES (?, ?, ?, ?, ?, 'GENERAL', 'ISSUED', "
+                "'US', ?, ?, ?)",
+                [LEI2, lei, i + 2, gl_name, [], h.full, h.zip, h.city],
+            )  # fmt: skip
+            con.execute(
+                "INSERT INTO gleif_entities (source_id, lei, line, legal_name, other_names, "
+                "category, registration_status, legal_country) VALUES (?, ?, ?, ?, [], "
+                "'GENERAL', 'ISSUED', 'JP')",
+                [LEI2, f"PAR{i:017d}", 10_000 + i, f"Parent Holdings {i}"],
+            )  # fmt: skip
+            con.execute(
+                "INSERT INTO gleif_relationships (source_id, line, child_lei, parent_id, "
+                "parent_id_type, relationship_type, relationship_status, registration_status)"
+                " VALUES (?, ?, ?, ?, 'LEI', 'IS_DIRECTLY_CONSOLIDATED_BY', 'ACTIVE', "
+                "'PUBLISHED')",
+                [RR, i + 2, lei, f"PAR{i:017d}"],
+            )  # fmt: skip
+        # Unrelated GLEIF noise sharing words with real names.
+        con.execute(
+            "INSERT INTO gleif_entities (source_id, lei, line, legal_name, other_names, "
+            "category, registration_status, legal_country) VALUES (?, ?, ?, ?, [], 'GENERAL', "
+            "'ISSUED', 'GB')",
+            [LEI2, f"NOI{i:017d}", 20_000 + i, f"{rng.choice(WORDS)} {rng.choice(KINDS)} Ltd"],
+        )  # fmt: skip
+    # Siblings: same core name, different legal form, different address.
+    sib_inc = fcc_entity("Zenith Wireless Inc", _addr(rng, 900))
+    sib_llc = fcc_entity("Zenith Wireless LLC", _addr(rng, 901))
+    con.execute("CREATE TABLE _truth AS SELECT * FROM (VALUES " + ", ".join(
+        f"('{k}', '{v}')" for k, v in truth.items()) + ") t(a, b)")  # fmt: skip
+    con.execute("CREATE TABLE _siblings AS SELECT ? a, ? b", [sib_inc, sib_llc])
+    # Two different-name companies run from one office: same address, phone and email.
+    office = _addr(rng, 950)
+    aff_a = fcc_entity("Quasar Spectrum Holdings LLC", office)
+    aff_b = fcc_entity("Orbit Airwaves Inc", office)
+    con.execute("UPDATE attributes SET hmac_full = 'officephone' WHERE name = 'phone' "
+                "AND entity_id IN (?, ?)", [aff_a, aff_b])  # fmt: skip
+    con.execute("CREATE TABLE _affiliates AS SELECT ? a, ? b", [aff_a, aff_b])
+    # One FRN (a state) holding licenses under two cities' names, one of them also its own FRN.
+    capitol = _addr(rng, 960)
+    state = fcc_entity("Wisconsin, State of", capitol, "government")
+    con.execute("INSERT INTO attributes (attribute_id, entity_id, name, value, record_id) "
+                "VALUES ('x/n2', ?, 'name', 'Rice Lake, City of', 'fcc:1')", [state])  # fmt: skip
+    city = fcc_entity("Rice Lake, City of", capitol, "government")
+    con.execute("CREATE TABLE _shared_frn AS SELECT ? state, ? city", [state, city])
+    build_inputs(con, gleif_lei2=LEI2)
+    run_all(con)
+    shared.build(con)
+    return con
+
+
+@pytest.fixture(scope="module")
+def con():
+    return build_db()
+
+
+def test_inputs_split_suffix_and_skip_nothing(con):
+    row = con.execute("SELECT name_core, suffix FROM match_input_fcc_org "
+                      "WHERE entity_id = 'frn:0000000001'").fetchone()  # fmt: skip
+    assert row[0] and row[1] == "INC"
+    assert latest_gleif_sources(con) == {"lei2": LEI2, "rr": RR, "repex": REPEX}
+
+
+def test_true_gleif_record_ranks_first(con):
+    hits, total = con.execute("""
+        SELECT count(*) FILTER (m.rank = 1), count(*) FROM _truth t
+        LEFT JOIN match_links m ON m.entity_a = t.a AND m.entity_b = t.b
+    """).fetchone()
+    assert hits / total > 0.9
+
+
+def test_second_frn_is_a_candidate(con):
+    assert (
+        con.execute("""
+        SELECT count(*) FROM match_links WHERE model_version LIKE '%-org_fcc-%' AND rank = 1
+    """).fetchone()[0]
+        >= 2 * (N // 10) * 0.9
+    )
+
+
+def test_sibling_legal_forms_count_against(con):
+    """Same name, different legal form and address: never a confident match, and wherever a
+    differing legal form appears it weighs against."""
+    assert (
+        con.execute("""
+        SELECT count(*) FROM match_links m JOIN _siblings s ON m.entity_a = s.a
+        AND m.entity_b = s.b WHERE m.score >= 0.9
+    """).fetchone()[0]
+        == 0
+    )
+    weights = con.execute("SELECT weight FROM match_evidence WHERE comparison LIKE "
+                          "'Legal form: All other%'").fetchall()  # fmt: skip
+    assert all(w < 0 for (w,) in weights)
+
+
+def test_evidence_is_labeled(con):
+    rows = con.execute("SELECT DISTINCT split_part(comparison, ':', 1) FROM match_evidence")
+    labels = {r for (r,) in rows.fetchall()}
+    assert {"Prior", "Name", "Legal form", "Address"} <= labels
+
+
+def test_evidence_adds_up_to_match_weight(con):
+    bad = con.execute("""
+        SELECT count(*) FROM (
+            SELECT m.match_id, m.score, sum(e.weight) w FROM match_links m
+            JOIN match_evidence e USING (match_id) GROUP BY ALL
+        ) WHERE abs(w - log2(score / (1 - score))) > 1e-6 AND score < 1
+    """).fetchone()[0]
+    assert bad == 0
+
+
+def test_never_chained_and_top_five(con):
+    assert con.execute("SELECT max(rank) FROM match_links").fetchone()[0] <= 5
+    # No link was added that the model didn't score directly (no transitive closure).
+    assert con.execute("SELECT count(*) FROM match_links WHERE entity_a = entity_b"
+                       ).fetchone()[0] == 0  # fmt: skip
+
+
+def test_candidates_promoted_with_parent_chain(con):
+    lei = con.execute("SELECT b FROM _truth LIMIT 1").fetchone()[0]
+    parent = "lei:PAR" + lei[7:]
+    assert con.execute("SELECT count(*) FROM entities WHERE entity_id IN (?, ?)",
+                       [lei, parent]).fetchone()[0] == 2  # fmt: skip
+    assert con.execute("SELECT count(*) FROM relationships WHERE subject_entity_id = ? "
+                       "AND interested_party_id = ?", [lei, parent]).fetchone()[0] >= 1  # fmt: skip
+
+
+def test_sample_is_seeded_stratified_and_names_free(con):
+    from teleownermap.matching import label
+
+    a, b = label.draw_sample(con, 40), label.draw_sample(con, 40)
+    assert a == b and a
+    strata = {(r["run"], r["stratum"]) for r in a}
+    assert strata == set(label.stratum_sizes(con))
+    assert all(r["entity_a"].startswith(("frn:", "lei:")) for r in a)
+    pairs = {frozenset((r["entity_a"], r["entity_b"])) for r in a}
+    assert len(pairs) == len(a)  # a dedupe pair is sampled once, not once per direction
+
+
+def test_evaluate_weights_strata(con, tmp_path):
+    from teleownermap.matching import label
+
+    rows = label.draw_sample(con, 40)
+    truth = {(a, b) for a, b in con.execute("SELECT a, b FROM _truth").fetchall()}
+    for r in rows:
+        r["label"] = "same" if (r["entity_a"], r["entity_b"]) in truth else "unsure"
+        if r["run"] == "org_fcc":
+            r["label"] = "same"
+    path = tmp_path / "labels.csv"
+    label.write_labels(rows, path)
+    report = label.evaluate(con, path)
+    assert "| org_gleif |" in report and "| org_fcc | 100%" in report
+
+
+def test_wilson_interval():
+    from teleownermap.matching.label import wilson
+
+    low, high = wilson(9, 10)
+    assert 0.59 < low < 0.6 and 0.98 < high < 0.99
+
+
+def test_shared_contact_only_is_related_not_same(con):
+    a, b = con.execute("SELECT a, b FROM _affiliates").fetchone()
+    assert con.execute("SELECT count(*) FROM match_links WHERE (entity_a, entity_b) IN "
+                       "((?, ?), (?, ?))", [a, b, b, a]).fetchone()[0] == 0  # fmt: skip
+    kinds = {k for k, _, others in shared.shared_with(con, a) if b in others}
+    assert kinds == {"address", "phone"}
+    assert all(n >= 2 for _, n, _ in shared.shared_with(con, a))
+
+
+def test_candidates_have_similar_names(con):
+    assert con.execute("SELECT count(*) FROM match_evidence WHERE comparison LIKE "
+                       "'Name: All other%'").fetchone()[0] == 0  # fmt: skip
+
+
+def test_frn_with_unrelated_names_is_flagged_on_its_matches(con):
+    state, city = con.execute("SELECT state, city FROM _shared_frn").fetchone()
+    flagged = {e for (e,) in con.execute("SELECT entity_id FROM frn_name_conflicts").fetchall()}
+    assert state in flagged and city not in flagged
+    rows = con.execute(
+        """
+        SELECT e.weight FROM match_links m JOIN match_evidence e USING (match_id)
+        WHERE m.entity_a = ? AND m.entity_b = ? AND e.comparison LIKE 'Flag:%'
+    """,
+        [city, state],
+    ).fetchall()
+    assert rows == [(0.0,)]

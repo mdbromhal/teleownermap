@@ -266,6 +266,25 @@ CREATE TABLE IF NOT EXISTS match_evidence (
     record_ids VARCHAR[]
 );
 
+-- FRN entities that share an address, phone or email (keyed hashes only), one row per
+-- shared value with every entity that has it. "Shares contact details" is evidence that
+-- entities are related, never that they are the same; commonness is how many share it.
+CREATE TABLE IF NOT EXISTS shared_contacts (
+    kind       VARCHAR NOT NULL CHECK (kind IN ('address', 'phone', 'email')),
+    hash       VARCHAR NOT NULL,
+    entity_ids VARCHAR[] NOT NULL,
+    commonness INTEGER NOT NULL CHECK (commonness >= 2),
+    record_ids VARCHAR[],
+    PRIMARY KEY (kind, hash)
+);
+
+-- FRNs whose FCC records carry names that aren't similar to each other (renamed, or one FRN
+-- used for several organizations). One FRN stays one entity; this flags the conflict.
+CREATE TABLE IF NOT EXISTS frn_name_conflicts (
+    entity_id VARCHAR PRIMARY KEY REFERENCES entities (entity_id),
+    names     VARCHAR[] NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS evidence (
     evidence_id VARCHAR PRIMARY KEY,
     rel_id      VARCHAR REFERENCES relationships (rel_id),

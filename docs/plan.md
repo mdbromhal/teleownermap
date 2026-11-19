@@ -68,23 +68,30 @@ Deadlines: full paper draft due **Dec 1, 2026**; final paper (plus current tool 
 - [x] Fix cross-source address hashing and rebuild the database
 - [x] "Shares contact details" evidence kept apart from "possibly same"; flag FRNs carrying unrelated names
 - [ ] Revisit: cross-source entity-type conflicts (first source loaded currently wins) and which GLEIF columns staging keeps
-- [ ] User: hand-label ~200 match pairs (`python -m teleownermap.matching sample`, then `label`); `evaluate` measures match accuracy
-- [ ] If labeled precision is poor: learn the name weights from a separate set of training labels
+- [x] User: hand-label ~200 match pairs (`python -m teleownermap.matching sample`, then `label`); `evaluate` measures match accuracy (done 2026-11-19: companies 97–100% precision at 0.9, people 84%)
+- [x] If labeled precision is poor: learn the name weights from a separate set of training labels (not needed for companies; people's weakness is mostly the FRN-sharing problem, deferred, see Stretch)
 - [x] Metrics with and without unverified top matches (`metrics/from_db.py`)
-- [ ] Update `docs/architecture.md` and the schema figure (`scripts/make_figures.py` lacks tables added since Oct 26)
+- [x] Update `docs/architecture.md` and the schema figure (all 21 tables placed; figures regenerated 2026-11-19)
 
 ## Week 6 — Nov 13–19: Evaluation
 - [ ] Case-study reconstruction (owner-revealing documents hidden), held-out cases last
 - [ ] Planted structures in a separate, clearly marked data copy
-- [ ] Negative controls (large + small legitimate carriers)
+- [ ] Negative controls (large + small legitimate carriers): FRN table drafted (`ground_truth/negative_control_frns.csv`) and report built (`python -m teleownermap.negative_controls`); waiting on user FRN verification and the decisions below
+- [ ] User: verify `ground_truth/negative_control_frns.csv` (65 rows marked "check")
+- [ ] Decide: count Form 602 named upstream parties in a view, so licensees whose intermediate parents never file reach their top parent (today almost no negative control does)
+- [ ] Decide: end an older Form 602 filing when the same licensee has a newer one (e.g. Cellco's 2010 "P" filing, still listing Vodafone, is counted alongside its 2026 filing)
+- [ ] Decide: pass criteria for negative controls, fixed before looking at final results
+- [ ] Decide: planted-structure design (patterns, counts, what counts as found, where the copy lives)
 - [ ] Results tables and figures for the paper
 
 ## Week 7 — Nov 20–22: User-friendly deliverables (squeezed; web app may slip past the deadline)
 - [ ] Tidy Python library API: search by licensee/FRN and by person
-- [ ] Step-by-step `SETUP.md` for non-technical users (8 GB RAM, ~20 GB disk)
-- [ ] Draft `ASSUMPTIONS.md` from `decisions.md`
+- [ ] Step-by-step `SETUP.md` for non-technical users (8 GB RAM, ~20 GB disk) (draft written 2026-11-19; user to review)
+- [x] Draft `ASSUMPTIONS.md` from `decisions.md` (2026-11-19; user to review)
 - [ ] Web app (Cytoscape.js graph view): search, owner probabilities, evidence trail, "possible match, unverified" labels, toggle for unverified matches
 - [ ] Docker one-command setup
+- [x] Local project dashboard (`dashboard/`, built 2026-11-19)
+- [ ] User: check and edit the dashboard pitch in `docs/overview.md`
 
 ## Week 8 — Nov 23–29: Paper (Thanksgiving Nov 26)
 - [ ] Update Methods (from `methodology.md`) and write Results (user has been writing throughout)
@@ -97,6 +104,7 @@ Deadlines: full paper draft due **Dec 1, 2026**; final paper (plus current tool 
 - [ ] Submit final paper (Dec 7, 17:00)
 
 ## Stretch / after deadline
+- [ ] Revisit: FRN sharing. Filings that list directors and subsidiaries under the filer's own FRN fold them into one entity (Doyon, Limited's FRN, pair 148). Treat such parties as separate entities with "listed under FRN X" as evidence, rebuild, rerun matching and re-label the affected person pairs
 - [ ] Audit-trail export of user match confirmations
 - [ ] Change-over-time analysis: metrics across a case's history (e.g. P7 before/after 2007, P9's 2008 CITIC transfer) instead of one snapshot date
 - [ ] OpenCorporates, state registries, ICIJ, national registries

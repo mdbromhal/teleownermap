@@ -319,6 +319,30 @@ def test_labeler_shows_filing_dates_including_seller_side():
     assert dict(label.describe(db, "lei:L"))["GLEIF dates"] == ["lei registration: 2018-11-09"]
 
 
+def test_labeler_dates_each_name_by_its_application():
+    from teleownermap.matching import label
+
+    db = connect()
+    db.execute("INSERT INTO sources (source_id, source_type, retrieved_at, sha256, "
+               "snapshot_label) VALUES ('a', 'fcc_uls_bulk', now(), 'x', 's')")  # fmt: skip
+    db.execute("INSERT INTO entities (entity_id, entity_type) VALUES ('frn:1', 'company')")
+    # Application 7 names the FRN "Old Co" (filed 2006); application 9 names it "New Co"
+    # (filed 2011). Each name's EN row and the application's HD row share the FCC ID.
+    for rid, usi in (("en7", "7"), ("hd7", "7"), ("en9", "9"), ("hd9", "9"), ("en5", "5")):
+        db.execute("INSERT INTO records VALUES (?, 'a', 'x', ?, 't')",
+                   [rid, f'{{"unique_system_identifier": "{usi}"}}'])  # fmt: skip
+    for rid, name in (("en7", "Old Co"), ("en9", "New Co"), ("en5", "Undated Co")):
+        db.execute("INSERT INTO attributes (attribute_id, entity_id, name, value, record_id) "
+                   "VALUES (?, 'frn:1', 'name', ?, ?)", [rid, name, rid])  # fmt: skip
+    for eid, rid, day in (("e7", "hd7", "2006-02-13"), ("e9", "hd9", "2011-10-31"),
+                          ("ef", "hd9", "2099-01-01")):  # fmt: skip
+        db.execute("INSERT INTO events VALUES (?, 'frn:1', NULL, 'application:TC', ?, 'day', ?)",
+                   [eid, day, rid])  # fmt: skip
+    assert label.name_years(db, "frn:1") == {"Old Co": (2006, 2006), "New Co": (2011, 2011)}
+    assert dict(label.describe(db, "frn:1"))["Name"] == [
+        "New Co  (2011)", "Old Co  (2006)", "Undated Co"]  # fmt: skip
+
+
 def test_review_session_visits_only_unsure_and_skipped(tmp_path):
     from teleownermap.matching import label
 

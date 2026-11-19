@@ -116,6 +116,11 @@ For each pair you see two records, A and B. Decide whether they are the SAME LEG
                - two cities, two funds, "Partners II" vs "Partners III"
   UNSURE     = you can't tell from what is shown
 
+Years after an FCC name, e.g. "(2006-2011)", are the years that name appears in FCC
+records: its applications and ownership reports, and the grants, renewals and
+cancellations of licenses held under it. Names that follow one another suggest a renamed
+company; different names in the same years suggest one FRN used by several organizations.
+
 Sharing an address, phone or email does NOT by itself make two records the same:
 affiliates and clients of one law firm share those all the time.
 
@@ -238,11 +243,72 @@ def describe(con: duckdb.DuckDBPyConnection, entity_id: str) -> list[tuple[str, 
             [entity_id]).fetchall()]  # fmt: skip
     else:
         found["filings"] = filing_dates(con, entity_id)
+        years = name_years(con, entity_id)
+        for key in ("name", "other_names"):
+            if key in found:
+                found[key] = _with_years(found[key], years)
     found = {k: v for k, v in found.items() if v}
     for key in FIELD_LABELS:  # fixed order, names first
         if key in found:
             fields.append((FIELD_LABELS[key], found[key]))  # every value, never cut short
     return fields
+
+
+def name_years(con: duckdb.DuckDBPyConnection, entity_id: str) -> dict[str, tuple[int, int]]:
+    """{name: (first year, last year)} for an FCC entity: each name is dated by the filings
+    of the application, license or ownership report it was written in (same source file and
+    FCC application ID / file number). Names in sequence suggest a renamed company; names in
+    the same years suggest one FRN used by several organizations. Undated names are left
+    out."""
+    rows = con.execute(
+        """
+        WITH dated AS (  -- this entity's dated filings, with the record each came from
+            SELECT date AS d, record_id, license_id FROM events WHERE entity_id = $1
+            UNION ALL
+            SELECT filing_date, record_id, NULL FROM relationships
+            WHERE (interested_party_id = $1 OR subject_entity_id = $1)
+              AND filing_date IS NOT NULL
+            UNION ALL  -- grants, renewals, expiries of licenses it holds
+            SELECT e.date, e.record_id, e.license_id FROM relationships r
+            JOIN events e ON e.license_id = r.subject_license_id
+            WHERE r.interested_party_id = $1 AND r.interest_type = 'license_holder'
+              AND e.event_type <> 'license_expiry'  -- scheduled, not something that happened
+        ),
+        keyed AS (
+            SELECT x.d, x.record_id, x.license_id,
+                   rec.source_id || '|' || coalesce(
+                       json_extract_string(rec.raw, '$.unique_system_identifier'),
+                       json_extract_string(rec.raw, '$.file_num')) AS k
+            FROM dated x LEFT JOIN records rec USING (record_id)
+        ),
+        names AS (
+            SELECT a.value AS name, a.record_id,
+                   rec.source_id || '|' || coalesce(
+                       json_extract_string(rec.raw, '$.unique_system_identifier'),
+                       json_extract_string(rec.raw, '$.file_num')) AS k,
+                   rec.source_id || '#'
+                       || json_extract_string(rec.raw, '$.unique_system_identifier') AS lic
+            FROM attributes a JOIN records rec USING (record_id)
+            WHERE a.entity_id = $1 AND (a.name = 'name' OR a.name LIKE 'other_name_%')
+        )
+        SELECT n.name, min(year(k.d)), max(year(k.d)) FROM names n JOIN keyed k
+          ON k.record_id = n.record_id OR k.k = n.k OR k.license_id = n.lic
+        WHERE k.d <= current_date
+        GROUP BY n.name
+        """,
+        [entity_id],
+    ).fetchall()
+    return {name: (lo, hi) for name, lo, hi in rows}
+
+
+def _with_years(names: list[str], years: dict[str, tuple[int, int]]) -> list[str]:
+    def tag(n: str) -> str:
+        if n not in years:
+            return n
+        lo, hi = years[n]
+        return f"{n}  ({lo})" if lo == hi else f"{n}  ({lo}-{hi})"
+
+    return [tag(n) for n in names]
 
 
 def filing_dates(con: duckdb.DuckDBPyConnection, entity_id: str) -> list[str]:

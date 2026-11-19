@@ -1,49 +1,59 @@
 # Architecture and Software Engineering
 
-**Status as of 2026-11-02.** Each item is marked **[built]** (in the repo, tested) or **[planned]** (decided in `docs/decisions.md`, not yet written). Data model details are in `docs/data_model.md`; the work log is `docs/methodology.md`.
+**Status as of 2026-11-19.** Each item is marked **[built]** (in the repo, tested) or **[planned]** (decided in `docs/decisions.md`, not yet written). Data model details are in `docs/data_model.md`; the work log is `docs/methodology.md`.
 
 ## Overview
 - `teleownermap` is an open-source Python package that treats a telecom ownership structure like an anonymity network: the FCC licensee is the exit node, shell companies are relays, and the ultimate owner is the entry node.
 - It walks ownership upward from a licensee and measures how well the real owner is hidden, using anonymity metrics (owner probabilities, Shannon entropy, anonymity set size, hop distribution).
-- Two delivery targets: a Python library for developers **[built, partial]** and a self-hosted web app for non-technical journalists **[planned for week 7, Nov 23–29]**.
+- Two delivery targets: a Python library for developers **[built, partial]** and a self-hosted web app for non-technical journalists **[planned for week 7, Nov 20–22; may slip past the deadline]**.
 - Design rule throughout: present evidence, don't conclude. The system never merges records, never invents precision, and every value traces back to a source.
 
 ## Pipeline (layers)
 1. **Sources** **[built]**: download bulk files (FCC ULS license/application files, the Form 602/175 ownership file, the transfers file `a_aatc`, GLEIF's golden copy) as dated snapshots, keep unaltered local copies, and record URL, retrieval time, SHA-256 fingerprint and license for each. Form 602 exhibits are downloaded by the user in a browser and imported (FCC's firewall blocks automated download).
 2. **Raw records** **[built]**: rows or passages pulled from each source, with an exact locator (file and line, or page) and parser version. Never edited after extraction; sensitive personal values and demographic fields are removed before storage.
 3. **Statements** **[built]**: entities, identifiers, attributes, licenses, transmitter sites, relationships and events, one row per source statement. Disagreeing sources produce multiple rows rather than overwriting each other. GLEIF is held in staging tables and promoted for companies connected to FCC entities.
-4. **Computed layer** **[partly built]**: timing percentiles **[built as a library function; display after week 5]**; entity matching ("possibly same" links with per-comparison score breakdowns) and inferred links with evidence **[planned, week 5]**. All of it can be rebuilt from layers 1–3.
-5. **Metrics** **[built]**: absorbing Markov chain over equity and nominee links, plus a separate control-reachability analysis.
+4. **Computed layer** **[partly built]**: entity matching with Splink ("possibly same" links, ranked, with per-comparison score breakdowns) **[built]**; "shares contact details" evidence (FRN entities sharing an address, phone or email hash) **[built]**; flags on FRNs whose records carry unrelated names **[built]**; timing percentiles for a match link against an auction or radio-service group **[built, command line only]**; inferred ownership links with evidence **[planned]**. All of it can be rebuilt from layers 1–3.
+5. **Metrics** **[built]**: absorbing Markov chain over equity and nominee links, plus a separate control-reachability analysis; on the database, run side by side as a "documented" view and an "including unverified top matches" view.
 6. **Outputs** **[built: Markdown report; planned: library API, web UI]**: `results/dev_cases.md` today; later a search API (by licensee name/FRN or person) and a graph view.
-7. **User review** **[planned]**: append-only, locally encrypted log of the user's match confirmations and rejections, exportable as an audit trail.
+7. **User review** **[planned]**: append-only, locally encrypted log of the user's match confirmations and rejections, exportable as an audit trail. (The hand-labeled match sample is for evaluation, not this log.)
 
 ## Repository layout
 - `src/teleownermap/`: the package (src layout).
   - `schema.py` **[built]**: DuckDB DDL mirroring `docs/data_model.md`; `connect()` opens a database and creates the tables.
   - `metrics/ownership.py` **[built]**: ownership probabilities and anonymity metrics.
-  - `metrics/timing.py` **[built]**: pair-timing and lead-time percentiles against a user-chosen comparison group, with group size, small-group flag (< 30) and the "group may contain shells" caveat.
+  - `metrics/timing.py` **[built]**: pair-timing and lead-time percentiles against a user-chosen comparison group, with group size, small-group flag (< 30 entities) and the "group may contain shells" caveat.
+  - `metrics/from_db.py` **[built]**: loads a licensee's ownership graph from the database at a snapshot date and runs the metrics in two views: "documented" (documented links plus matches the user confirmed) and "unverified" (also each entity's rank-1 candidate with match probability ≥ 0.9 that the user hasn't rejected, labeled "Possible match, unverified"). A match pools the matched record's owner statements into one node for that view only; nothing is merged in the database and matches are never chained. Also builds timing comparison groups (licensees of one auction or radio service) and timing for a match link.
+  - `matching/` **[built]**: entity matching on Splink 5.0 (DuckDB backend, on the tool's capped connection).
+    - `names.py`: company names split into a romanized, uppercased core (anyascii, after native-script legal forms such as 株式会社 or ПАО are replaced by Latin equivalents) and a legal-form suffix compared separately; person names keep FCC's "Last, First Middle" order.
+    - `prepare.py`: Splink input tables (`match_input_*`), one row per entity and distinct normalized name, with lists of the stored address, phone and email hashes (no plain personal values); fills `frn_name_conflicts` (an FRN with names below Jaro-Winkler 0.88 of each other).
+    - `model.py`: three runs (FRN companies with each other, FRN companies with GLEIF, FRN people with each other); name m-probabilities set by hand (0.85 / 0.07 / 0.05 / 0.03), everything else learned without labels (u from 5M seeded random pairs, m by EM); blocking rules on name, first word and shared ZIP, phone or email hashes.
+    - `run.py`: trains, scores and stores up to 5 ranked candidates per entity (match weight > 0, names Jaro-Winkler ≥ 0.88) in `match_links`, with `match_evidence` rows (prior plus one per comparison) that sum to the match weight; promotes the GLEIF candidates and their parent chains (`gleif.promote`); writes each model to `results/match_model_*.json` and a `runs` row; drops Splink's working tables afterwards.
+    - `shared.py`: rebuilds `shared_contacts` (one row per shared address, phone or email hash with every FRN entity that has it and how many do).
+    - `label.py`: the seeded, stratified hand-labeling sample (`ground_truth/match_labels.csv`, entity IDs only), the terminal labeler (scores hidden; shows every name, address and owner, the years each FCC name appears, and each record's first and last filing dates) and the accuracy estimate (precision per run with Wilson intervals, weighted by stratum).
+    - `__main__.py`: `python -m teleownermap.matching run [--only ...] | sample [--n 200] | label [--review] | evaluate | timing MATCH_ID (--auction ID | --service CODE)`; `evaluate` writes `results/match_eval.md`.
   - `ground_truth.py` **[built]**: loads hand-built case graphs, runs the metrics on them, writes the report.
   - `exhibits.py` **[built]**: lists a filing's exhibits (ownership-related first, read/unread, stable numbering) with download steps and the live-lookup warning; imports a user-downloaded PDF for one chosen exhibit and extracts page text with PyMuPDF.
   - `ingest/__main__.py` **[built]**: `python -m teleownermap.ingest fcc|gleif [--low-memory] [--no-download]`.
   - `ingest/download.py` **[built]**: downloads bulk files as dated snapshots with the honest User-Agent "teleownermap", at least 1 s apart, stopping on HTTP 403/429; FCC through `curl` (FCC refuses Python's client), GLEIF through Python.
   - `ingest/fcc_owner.py` **[built]**: Form 602/175 ownership file (direct holders as equity, officers/directors as control, indirect holders and holdings as upper-bound "named" links outside the metrics).
   - `ingest/fcc_uls.py` and generated `ingest/uls_columns.py` **[built]**: ULS license and application files (licenses, licensees, contacts, sites, history, applications, transfers and assignments with FCC consent/consummation dates).
-  - `ingest/gleif.py` **[built]**: GLEIF staging (whole golden copy) and `promote()` of chosen LEIs plus their parent chains (runs once week-5 matching supplies the LEIs).
+  - `ingest/gleif.py` **[built]**: GLEIF staging (whole golden copy) and `promote()` of chosen LEIs plus their parent chains (called by matching for each FCC entity's GLEIF candidates).
   - `ingest/hashing.py` **[built]**: local address/phone/email standardization and HMAC hashes; per-installation key in `~/.config/teleownermap/hmac.key`.
   - `ingest/_bulk.py` **[built]**: fast, memory-bounded inserts through temporary JSON-lines files in 50k-row batches (row-by-row inserts ran at ~2k rows/s).
-- `tests/` **[built]**: pytest suites for the schema, metrics, ground-truth loader, downloads, hashing, all three parsers, exhibits and timing.
-- `ground_truth/` **[built, public]**: verified cases (`cases.md`), hand-built case graphs (`graphs/*.csv`), and the negative-control answer key (`negative_controls.csv`). Source documents go in `ground_truth/sources/` (gitignored).
-- `scripts/make_figures.py` **[built]**: paper figures (schema, architecture, pipeline) written as PDF and PNG to `results/figures/`. The schema figure reads tables and keys from the live DuckDB schema and fails if a table has no position assigned; the architecture and pipeline figures' built/planned labels are set by hand and need updating as stages are built.
-- `results/`: generated outputs (`dev_cases.md`, `figures/`).
+- `tests/` **[built]**: 149 pytest tests for the schema, metrics, database metric views, ground-truth loader, downloads, hashing, all three parsers, exhibits, timing, name normalization, matching runs, labeling and the dashboard server.
+- `ground_truth/` **[built, public]**: verified cases (`cases.md`), hand-built case graphs (`graphs/*.csv`), the negative-control answer key (`negative_controls.csv`) and the hand-labeled match sample (`match_labels.csv`, entity IDs and notes only). Source documents go in `ground_truth/sources/` (gitignored).
+- `scripts/make_figures.py` **[built]**: paper figures (schema, architecture, pipeline) written as PDF, PNG and SVG to `results/figures/`. The schema figure reads tables and keys from the live DuckDB schema and fails if a table has no position assigned; the architecture and pipeline figures' built/planned labels are set by hand and need updating as stages are built.
+- `dashboard/` **[built, local only]**: a project dashboard for the user and advisors (progress, deadlines, checklist, recent decisions and work, figures, ground-truth split, a Present mode). `serve.py` serves it on localhost (reached through an SSH tunnel) and answers only an allowlist of files, because other users on the shared server can reach localhost ports; it reads the repo's .md files and figures live. See `dashboard/README.md`.
+- `results/`: generated outputs (`dev_cases.md`, `figures/`, `match_model_*.json`, and `match_eval.md` once evaluation runs).
 - `data/` (gitignored): bulk downloads (`snapshots/`), imported exhibits (`fcc_exhibits/`) and the local database `teleownermap.duckdb`.
-- `docs/`: plan, decisions, work log, data model, this file.
+- `docs/`: plan, decisions, work log, data model, the dashboard pitch (`overview.md`), this file.
 - `.github/workflows/lint.yml`: CI.
 
 ## Data storage
 - **DuckDB** **[built]** for local use: embedded, single file, no server, so journalists can run it without database setup. Postgres is planned for a hosted deployment **[planned]**.
 - Relational tables were chosen over a graph database (Neo4j) because the metrics are custom Python anyway, entity resolution is tabular, and it's simpler to deploy.
-- Tables: provenance (`sources`, `records`), statements (`entities`, `entity_records`, `identifiers`, `attributes`, `licenses`, `license_sites`, `relationships`, `events`), exhibits (`exhibit_files`), GLEIF staging (`gleif_entities`, `gleif_relationships`, `gleif_exceptions`), computed (`evidence`, `match_links`, `match_evidence`), user (`reviews`) and reproducibility (`runs`).
-- Size and resources (measured 2026-10-30 to 11-02 on the full data): the FCC load takes ~13 min with a 2.66 GB memory peak; GLEIF staging ~7 min with 1.52 GB; the database is 7.9 GB and the downloads 0.9 GB. DuckDB is capped at 1 GB and 4 threads (`--low-memory`: 500 MB and 10k-row batches), so it fits an 8 GB laptop; ~20 GB of free disk leaves room for updates.
+- Tables: provenance (`sources`, `records`), statements (`entities`, `entity_records`, `identifiers`, `attributes`, `licenses`, `license_sites`, `relationships`, `events`), exhibits (`exhibit_files`), GLEIF staging (`gleif_entities`, `gleif_relationships`, `gleif_exceptions`), computed (`evidence`, `match_links`, `match_evidence`, `shared_contacts`, `frn_name_conflicts`), user (`reviews`) and reproducibility (`runs`).
+- Size and resources (measured 2026-10-30 to 11-09 on the full data): the FCC load takes ~13 min with a 2.64 GB memory peak; GLEIF staging ~7 min with 1.53 GB; matching 1.7 min with 1.7 GB; the database is 7.98 GB after matching (Splink's working tables are dropped after each run; they had grown it to 14 GB) and the downloads 0.9 GB. DuckDB is capped at 1 GB and 4 threads (`--low-memory`: 500 MB and 10k-row batches), so it fits an 8 GB laptop; ~20 GB of free disk leaves room for updates.
 - Integrity rules are enforced by the database as `CHECK` constraints, not just application code, for example:
   - sensitive attributes, sites and sole-proprietor GLEIF rows must have null plain values (only HMAC hashes are stored);
   - documented relationships must cite a source record;
@@ -51,7 +61,7 @@
   - a relationship points to exactly one of an entity or a license;
   - an `unknown_owner` entity must name the company it belongs to;
   - enumerations (entity types, link graphs, legal status labels, date precisions) are fixed lists defined once in `schema.py`.
-- The `runs` table (code version, snapshot labels, parameters) exists in the schema but isn't written to yet **[planned]**.
+- The `runs` table (code version, snapshot labels, parameters) is written by each matching run (model version, prior, seed, thresholds, counts) **[built]**; ingestion and metric runs don't write to it yet **[planned]**.
 
 ## Metrics engine (`metrics/ownership.py`)
 - Input is a list of `Stake` dataclasses (owner, owned, share range, confidence, graph type, source IDs). `combine_statements` merges statements about the same link into one range covering every reported value, keeps the highest confidence, and records any disagreement.
@@ -67,28 +77,31 @@
 - Each case graph is a CSV with one row per source statement (owner, owned, link type, share range, legal status label, disclosed yes/no, dates, citation, note), so the user can check it in a spreadsheet.
 - The loader validates rows, loads them into DuckDB through the real schema (fingerprinting each CSV with SHA-256 as its `sources` row, so the schema is exercised end to end), filters to links valid on the case's snapshot date, and runs the metrics for two views: "disclosed" (companies' own filings) and "full" (plus links from court/FCC documents).
 - `python -m teleownermap.ground_truth` writes `results/dev_cases.md`.
-- Evaluation design **[planned]**: held-out case reconstruction (P1, P2, P10–P12 kept untouched until final evaluation), planted structures in a separate marked data copy, negative controls, and a hand-labeled sample for measuring entity-matching accuracy.
+- Evaluation design **[planned]**: held-out case reconstruction (P1, P2, P10–P12 kept untouched until final evaluation), planted structures in a separate marked data copy, and negative controls.
+- Entity-matching evaluation **[in progress]**: a 206-pair seeded sample (11 run/score strata plus development-case pairs) labeled by the user with scores hidden; first round done (151 same, 5 different, 50 unsure), second round over the unsure pairs under way; `python -m teleownermap.matching evaluate` turns the labels into precision estimates. Labels are never used to train or tune the model.
 
 ## Packages
 - **Runtime dependencies** (declared in `pyproject.toml`):
-  - `duckdb>=1.1`: embedded database and schema enforcement.
+  - `duckdb>=1.3`: embedded database and schema enforcement. 1.3 is the minimum because the SQL uses the `lambda x: ...` syntax, which DuckDB 2.0 requires (it rejects the old `x -> ...`); tested on 1.5.6 and 2.0.0. Under 2.0, Splink gets its own cursor, since 2.0 refuses new work on a connection whose last result wasn't fully fetched.
+  - `splink>=5,<6`: entity resolution (MIT), run on the DuckDB backend; explainable per-comparison match weights. Brings in `pyarrow` and `sqlglot`.
+  - `anyascii>=0.3`: romanizes non-Latin names for matching.
   - `numpy>=1.26`: Markov chain matrices and linear solve; seeded random sampling.
   - `scipy>=1.11`: bounded numerical optimization for entropy bounds.
   - `pymupdf>=1.24`: exhibit PDF text extraction (pip-only install; AGPL-3.0 like this project).
 - **System tool**: `curl` for FCC downloads (ships with macOS, Windows 10+ and most Linux).
   - `networkx>=3.3`: declared but **not currently imported anywhere**; traversal is hand-written (see open questions).
-- **Standard library** used heavily: `dataclasses`, `csv`, `zipfile`, `hashlib`/`hmac` (fingerprints and keyed hashes), `urllib`, `subprocess`, `itertools`, `collections`, `pathlib`, `datetime`, `calendar`.
+- **Standard library** used heavily: `dataclasses`, `csv`, `zipfile`, `hashlib`/`hmac` (fingerprints and keyed hashes), `urllib`, `subprocess`, `itertools`, `collections`, `pathlib`, `datetime`, `calendar`, `unicodedata`; the dashboard server uses only `http.server`.
 - **Development tools** (`[dev]` extra): `pytest>=8` for tests, `ruff>=0.6` for linting and formatting.
 - **Figures** (`[figures]` extra): `matplotlib>=3.8`, used only by `scripts/make_figures.py`, not by the library.
 - **Build**: `hatchling` backend, wheel built from `src/teleownermap`.
-- **Planned**: Splink (entity resolution, runs on DuckDB/Postgres tables, gives explainable per-comparison match weights), Cytoscape.js (web graph view), Docker (one-command self-hosted setup), Postgres (hosted storage). No other AI/ML is planned beyond Splink for now.
-- Versions in the local environment as of this writing: Python 3.13, DuckDB 1.5.6, NumPy 2.5.4, SciPy 1.18.1.
+- **Planned**: Cytoscape.js (web graph view), Docker (one-command self-hosted setup), Postgres (hosted storage). No other AI/ML is planned beyond Splink for now.
+- Versions in the local environment as of this writing: Python 3.13, DuckDB 1.5.6, Splink 5.0.0, anyascii 0.3.3, NumPy 2.5.4, SciPy 1.18.1.
 
 ## Code standards, testing and CI
 - Python ≥ 3.11; ruff with a 100-character line length and rule sets E, F, I (import order), B (bugbear) and UP (pyupgrade).
-- Tests verify metrics and timing percentiles against hand-computed examples (including cross-holding loops, nominees, ranges and over-allocation), schema constraints (that bad rows are rejected), the ground-truth loader, downloads against a local test server (both clients, refusal handling), and each parser on small hand-made files, including privacy checks that no plain personal address, phone, email or demographic field reaches the database.
+- Tests verify metrics and timing percentiles against hand-computed examples (including cross-holding loops, nominees, ranges and over-allocation), schema constraints (that bad rows are rejected), the ground-truth loader, downloads against a local test server (both clients, refusal handling), and each parser on small hand-made files, including privacy checks that no plain personal address, phone, email or demographic field reaches the database. Matching tests cover name normalization, small end-to-end Splink runs (evidence rows summing to the match weight, contact-only pairs kept out of "possibly same"), the labeling sample and evaluation, and both metric views. Dashboard tests check the allowlist, including path traversal and symlinks.
 - Local commands: `.venv/bin/pytest -q`, `.venv/bin/ruff check .`, `.venv/bin/ruff format`.
-- GitHub Actions runs `ruff check` and `ruff format --check` (Python 3.11) and the test suite (Python 3.11 and 3.13) on every push and pull request.
+- GitHub Actions runs `ruff check` and `ruff format --check` (Python 3.11) and the test suite (Python 3.11 and 3.13) on every push and pull request. A fresh CI install picks up the newest DuckDB (2.0.0 since 2026-11-09), which is how the 2.0 incompatibilities were found.
 
 ## Reproducibility and provenance
 - Every downloaded file gets a local copy, URL, retrieval time and SHA-256 fingerprint; downloads are kept as dated snapshots, and snapshots used in the paper are pinned.
@@ -101,6 +114,8 @@
 - Race, ethnicity and sex fields in ULS records are never stored, not even hashed **[built]**.
 - The HMAC key is random per installation, stored outside the database with user-only permissions **[built]**.
 - No search history, click tracking or web-server access logs; only deliberate user decisions are stored, locally and encrypted **[planned]**.
+- Matching reads only keyed hashes of addresses, phones and emails, never plain values **[built]**; the hand-labeling file holds entity IDs and notes, never names or personal details, because it is public **[built]**.
+- The project dashboard binds to localhost and serves an allowlist of files, never the database or `ground_truth/sources/` **[built]**.
 - Bulk downloads are preferred over per-entity live lookups; the exhibit guide shows the live-lookup warning before its link to the FCC filing **[built]**. Downloads identify the tool honestly and stop on refusal **[built]**.
 - A short threat model will be written, including that adversaries can use the open method too **[planned]**.
 
@@ -109,9 +124,12 @@
 
 ## Open questions and known gaps
 - `networkx` is a declared dependency that nothing uses. Either drop it or use it (e.g. for subgraph extraction or export) — your call.
-- Entity types across sources: the first source loaded sets an FRN's type (FCC license files first); cross-source conflicts are to be revisited in week 5.
-- GLEIF companies often have non-Latin legal names (e.g. 株式会社NTTドコモ, with "NTT DOCOMO, INC." only as an other name), so matching must search other and transliterated names.
+- Entity types across sources: the first source loaded still sets an FRN's type (FCC license files first); cross-source conflicts were scheduled for week 5 and are still open, as is which of GLEIF's 338 LEI columns staging keeps.
+- Non-Latin names: matching compares every listed name (legal, other, transliterated) and romanizes the rest, but anyascii reads Japanese kanji as Chinese pinyin, so Japanese companies mostly match through their English or transliterated names (e.g. NTT DoCoMo's FRN → 株式会社NTTドコモ, 0.998).
+- Match accuracy isn't measured yet: labeling round two is under way, then `evaluate`. If precision is poor, the hand-set name weights would be learned from a separate set of training labels.
+- Matching only scores pairs its blocking rules propose, so renamed companies with a different first word and address are missed; recall is measured only against stored candidates.
+- Timing evidence is available from the command line only; display waits for the library API and web app.
 - The FCC bulk ownership file keeps only each filer's current filing; history before our first snapshot comes from the application files, `a_aatc` and documents.
 - Exhibit text extraction doesn't OCR scanned pages; it counts them.
-- `scripts/make_figures.py`'s architecture and pipeline figures still show ingestion as planned; their labels are set by hand.
+- `scripts/make_figures.py`'s architecture and pipeline statuses are set by hand (updated 2026-11-19), so they go stale as stages are built.
 - `README.md` is still a placeholder.

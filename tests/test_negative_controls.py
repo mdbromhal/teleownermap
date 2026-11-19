@@ -1,0 +1,68 @@
+"""Negative-control report: loading the FRN table, named upstream parties, report text."""
+
+import datetime as dt
+
+from teleownermap.negative_controls import ControlFrn, _core, load, named_upstream, run
+from teleownermap.schema import connect
+
+SNAP = dt.date(2026, 10, 25)
+
+
+def _db():
+    con = connect()
+    con.execute(
+        "INSERT INTO sources (source_id, source_type, retrieved_at, sha256) "
+        "VALUES ('s', 't', now(), 'x')"
+    )
+    con.execute("INSERT INTO records VALUES ('r', 's', 'x', NULL, 't')")
+    for eid, name in (
+        ("frn:1", "Lic LLC"),
+        ("frn:2", "Mid Holdings LLC"),
+        ("frn:3", "Parent Inc."),
+        ("frn:4", "Old Investor plc"),
+    ):
+        con.execute("INSERT INTO entities (entity_id, entity_type) VALUES (?, 'company')", [eid])
+        con.execute(
+            "INSERT INTO attributes (attribute_id, entity_id, name, value, record_id) "
+            "VALUES (?, ?, 'name', ?, 'r')",
+            [f"a{eid}", eid, name],
+        )
+
+    def rel(rid, owner, owned, itype, graph, hi, filed=None):
+        con.execute(
+            "INSERT INTO relationships (rel_id, interested_party_id, subject_entity_id, "
+            "interest_type, graph, share_min, share_max, filing_date, basis, assertion_status, "
+            "record_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'documented', 'stated', 'r')",
+            [rid, owner, owned, itype, graph, hi if graph != "none" else 0.0, hi, filed],
+        )
+
+    rel("d", "frn:2", "frn:1", "shareholding", "equity", 1.0)
+    rel("n", "frn:3", "frn:1", "named_indirect_holder", "none", 1.0)
+    rel("future", "frn:4", "frn:1", "named_holding", "none", 0.45, dt.date(2027, 1, 1))
+    return con
+
+
+def test_named_upstream_excludes_walked_nodes_and_later_filings():
+    con = _db()
+    assert named_upstream(con, ["frn:1", "frn:2"], SNAP) == {"frn:3": 1.0}
+    assert named_upstream(con, ["frn:1", "frn:3"], SNAP) == {}
+
+
+def test_report_separates_equity_walk_from_named_parent():
+    con = _db()
+    c = ControlFrn("1", "1", "Lic LLC", "Parent Inc.", "yes", "")
+    text = run(con, [c], SNAP)
+    assert "| 1 | 1 | 1 | 100% | 0 | no | yes |" in text  # Mid files nothing: all unknown
+    assert "Parent Inc. (≤100%)" in text
+    assert "Old Investor" not in text
+
+
+def test_core_and_load(tmp_path):
+    assert _core("AT&T Inc.") == _core("AT&T INC") == "AT&T"
+    (tmp_path / "c.csv").write_text("control_id,expected_top_parent\n1,P Inc.\n")
+    (tmp_path / "f.csv").write_text(
+        "control_id,frn,licensee_names,draft_include,verified\n"
+        "1,0001,A,yes,\n1,0002,B,check,\n1,,C,yes,\n"
+    )
+    rows = load({"yes"}, tmp_path / "c.csv", tmp_path / "f.csv")
+    assert [(r.frn, r.expected_top_parent) for r in rows] == [("0001", "P Inc.")]

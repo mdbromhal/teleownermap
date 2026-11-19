@@ -42,45 +42,64 @@ ARROW = "#555555"
 # --- Schema ---------------------------------------------------------------------------------
 
 # Layers from docs/data_model.md: (label, band fill, header fill, (x0, y0, x1, y1) in inches).
-# Records sit on the left, the statement tables in a middle column and entities on the right,
-# so foreign-key arrows fan out between columns without crossing any box.
-SCHEMA_W, SCHEMA_H = 7.5, 5.55
+# Five columns: imports and GLEIF staging; records and sources; the statement tables;
+# entities; computed and user tables. Every foreign-key arrow runs between neighbouring
+# columns (or between neighbours in one column), so none crosses a box. GLEIF staging is
+# drawn as a band nested inside provenance: raw rows, one per CSV line, never edited.
+SCHEMA_W, SCHEMA_H = 8.5, 6.6
 BANDS = {
-    "provenance": ("Provenance", "#eef2f7", "#c9d6e6", (0.05, 0.05, 1.65, 5.5)),
-    "statements": ("What sources say", "#eef5ee", "#cfe3cf", (1.75, 0.05, 5.05, 5.5)),
-    "computed": ("Computed on top\n(rebuildable)", "#f7f2e8", "#e8d9b8", (5.15, 1.45, 7.45, 5.5)),
-    "user": ("User and reproducibility", "#f4eef5", "#e0cfe3", (5.15, 0.05, 7.45, 1.35)),
+    "provenance": ("Provenance", "#eef2f7", "#c9d6e6", (0.05, 0.05, 3.05, 6.55)),
+    "gleif": ("GLEIF staging", "#e1e9f3", "#b9cbe0", (0.1, 0.1, 1.45, 2.95)),
+    "statements": ("What sources say", "#eef5ee", "#cfe3cf", (3.15, 0.05, 6.55, 6.55)),
+    "computed": ("Computed on top\n(rebuildable)", "#f7f2e8", "#e8d9b8", (6.65, 1.6, 8.45, 6.55)),
+    "user": ("User and reproducibility", "#f4eef5", "#e0cfe3", (6.65, 0.05, 8.45, 1.5)),
 }
 
 # table -> (layer, center x, top y), inches.
 LAYOUT = {
-    "sources": ("provenance", 0.85, 4.25),
-    "records": ("provenance", 0.85, 3.05),
-    "entity_records": ("statements", 2.5, 5.15),
-    "identifiers": ("statements", 2.5, 4.42),
-    "attributes": ("statements", 2.5, 3.69),
-    "events": ("statements", 2.5, 2.825),
-    "licenses": ("statements", 2.5, 1.825),
-    "relationships": ("statements", 2.5, 1.095),
-    "entities": ("statements", 4.2, 3.2),
-    "match_evidence": ("computed", 6.0, 4.6),
-    "match_links": ("computed", 6.0, 3.26),
-    "evidence": ("computed", 6.0, 2.4),
-    "reviews": ("user", 6.0, 1.08),
-    "runs": ("user", 6.0, 0.43),
+    "exhibit_files": ("provenance", 0.775, 3.75),
+    "gleif_entities": ("gleif", 0.775, 2.4),
+    "gleif_relationships": ("gleif", 0.775, 1.65),
+    "gleif_exceptions": ("gleif", 0.775, 0.9),
+    "records": ("provenance", 2.325, 3.75),
+    "sources": ("provenance", 2.325, 2.45),
+    "entity_records": ("statements", 4.025, 6.15),
+    "identifiers": ("statements", 4.025, 5.395),
+    "attributes": ("statements", 4.025, 4.64),
+    "events": ("statements", 4.025, 3.75),
+    "licenses": ("statements", 4.025, 2.725),
+    "license_sites": ("statements", 4.025, 1.97),
+    "relationships": ("statements", 4.025, 1.08),
+    "entities": ("statements", 5.75, 3.65),
+    "shared_contacts": ("computed", 7.525, 6.05),
+    "frn_name_conflicts": ("computed", 7.525, 5.0),
+    "match_evidence": ("computed", 7.525, 4.35),
+    "match_links": ("computed", 7.525, 3.5),
+    "evidence": ("computed", 7.525, 2.55),
+    "reviews": ("user", 7.525, 1.15),
+    "runs": ("user", 7.525, 0.5),
 }
-BOX_WIDTHS = {"entities": 1.45}
+BOX_WIDTHS = {"entities": 1.5}
+# Boxes that many arrows end on are drawn taller so the arrowheads can spread out.
+MIN_HEIGHTS = {"records": 0.9, "sources": 0.6, "entities": 0.9}
 
+# Foreign keys between non-neighbouring boxes in one column, drawn bowing out to the right
+# around the box between them: (table, referenced table) -> curvature.
+BOWED_FKS = {("relationships", "licenses"): 0.3}
 # References the database can't express as foreign keys: (table, target, column, curvature).
 # Drawn dashed; reviews -> match_links bows right to pass beside the evidence box.
 LOGICAL_REFS = [
-    ("reviews", "match_links", "target_id", 0.3),
+    ("reviews", "match_links", "target_id", 0.2),
     ("reviews", "relationships", "target_id", 0.0),
 ]
-# Array columns that point at records (listed in the box, no arrow, to limit clutter).
-ARRAY_REFS = {"match_evidence": ["record_ids[]"], "evidence": ["record_ids[]"]}
+# Array columns that point at other tables (listed in the box, no arrow, to limit clutter).
+ARRAY_REFS = {
+    "match_evidence": ["record_ids[]"],
+    "evidence": ["record_ids[]"],
+    "shared_contacts": ["entity_ids[]", "record_ids[]"],
+}
 
-BOX_W = 1.3
+BOX_W = 1.25
 HEADER_H = 0.2
 LINE_H = 0.135
 
@@ -110,7 +129,7 @@ def _schema_keys() -> tuple[dict[str, list[str]], list[tuple[str, str, str]]]:
 def _table_box(ax, name: str, header_fill: str, lines: list[tuple[str, str]]):
     _, cx, top = LAYOUT[name]
     w = BOX_WIDTHS.get(name, BOX_W)
-    h = HEADER_H + LINE_H * max(len(lines), 1) + 0.06
+    h = max(HEADER_H + LINE_H * max(len(lines), 1) + 0.06, MIN_HEIGHTS.get(name, 0))
     x0, y0 = cx - w / 2, top - h
     box = FancyBboxPatch(
         (x0, y0),
@@ -198,12 +217,43 @@ def schema_figure() -> plt.Figure:
         lines += [("ref", c) for t, _, c, _ in LOGICAL_REFS if t == name][:1]
         boxes[name] = _table_box(ax, name, BANDS[layer][2], lines)
 
+    def centre_y(name: str) -> float:
+        return boxes[name].get_y() + boxes[name].get_height() / 2
+
+    def side_by_side(src: str, tgt: str) -> bool:
+        a, b = boxes[src], boxes[tgt]
+        return b.get_x() + b.get_width() < a.get_x() or a.get_x() + a.get_width() < b.get_x()
+
+    # (table, target, dashed, curvature) for every arrow: one per (table, referenced table)
+    # pair, since the box lists every FK column, then the dashed logical references.
+    edges = [(t, r, False, BOWED_FKS.get((t, r), 0.0))
+             for t, r in dict.fromkeys((t, r) for t, r, _ in fks if t != r)]  # fmt: skip
+    edges += [(t, r, True, rad) for t, r, _, rad in LOGICAL_REFS]
+
+    # Where straight arrows end on a box's side: several arrows arriving on one side are
+    # spread evenly along it, ordered by their source's height so they don't cross.
+    arrivals: dict[tuple[str, str], list[str]] = {}
+    for t, r, _, rad in edges:
+        if rad == 0 and side_by_side(t, r):
+            side = "right" if boxes[r].get_x() < boxes[t].get_x() else "left"
+            arrivals.setdefault((r, side), []).append(t)
+    end_y: dict[tuple[str, str], float] = {}
+    for (r, _), sources in arrivals.items():
+        if len(sources) < 2:
+            continue
+        # Below the header, so arrowheads land on the box body.
+        lo = boxes[r].get_y() + 0.08
+        hi = boxes[r].get_y() + boxes[r].get_height() - HEADER_H - 0.04
+        for i, t in enumerate(sorted(sources, key=centre_y, reverse=True)):
+            end_y[(t, r)] = hi - i * (hi - lo) / (len(sources) - 1)
+
     def anchors(src: str, tgt: str, right_side: bool = False):
         """Arrow ends on the facing sides of two boxes, so lines stay between columns.
 
-        Each end's height is the other box's centre clamped to its own box, which keeps
-        lines near horizontal and spreads arrowheads along the target's edge. Boxes in the
-        same column connect top to bottom, or right side to right side for a bowed arrow.
+        The start's height is the target's centre clamped to the source box, which keeps
+        lines near horizontal; the end's is the source's centre clamped to the target box,
+        or its spread-out place when several arrows arrive on that side. Boxes in the same
+        column connect top to bottom, or right side to right side for a bowed arrow.
         """
         a, b = boxes[src], boxes[tgt]
         ax0, ay0, aw, ah = a.get_x(), a.get_y(), a.get_width(), a.get_height()
@@ -214,10 +264,10 @@ def schema_figure() -> plt.Figure:
 
         if right_side:
             return (ax0 + aw, ay0 + ah / 2), (bx0 + bw, by0 + bh / 2)
-        if bx0 + bw < ax0 or ax0 + aw < bx0:
+        if side_by_side(src, tgt):
             left = bx0 + bw < ax0
             ya = clamp(by0 + bh / 2, ay0, ay0 + ah)
-            yb = clamp(ay0 + ah / 2, by0, by0 + bh)
+            yb = end_y.get((src, tgt), clamp(ay0 + ah / 2, by0, by0 + bh))
             return ((ax0 if left else ax0 + aw), ya), ((bx0 + bw if left else bx0), yb)
         up = by0 > ay0
         cx = ax0 + aw / 2
@@ -240,19 +290,16 @@ def schema_figure() -> plt.Figure:
             )
         )
 
-    # One arrow per (table, referenced table) pair; the box lists every FK column.
-    for t, r in dict.fromkeys((t, r) for t, r, _ in fks if t != r):
-        arrow(t, r)
-    for t, r, _, rad in LOGICAL_REFS:
-        arrow(t, r, dashed=True, rad=rad)
+    for t, r, dashed, rad in edges:
+        arrow(t, r, dashed=dashed, rad=rad)
 
-    # Key, in the free space under the provenance tables.
+    # Key, in the free space at the top of the provenance band.
     key = [
         ("PK", "primary key"),
         ("FK", "foreign key (solid arrow)"),
         ("ref", "reference the database\ndoesn't enforce (dashed\narrow, or array of IDs)"),
     ]
-    y = 1.9
+    y = 6.15
     for tag, text in key:
         ax.text(0.2, y, tag, ha="left", va="top", weight="bold", color=MUTED, fontsize=5.5)
         ax.text(0.48, y, text, ha="left", va="top", color=MUTED, fontsize=5.5, linespacing=1.3)
@@ -275,7 +322,7 @@ STAGES = [
         "1  Sources",
         "FCC ULS, Form 602, GLEIF bulk downloads; dated, SHA-256 fingerprinted",
         "ingest/  →  data/ (gitignored)",
-        "planned",
+        "built",
     ),
     (
         "2  Raw records",
@@ -285,20 +332,20 @@ STAGES = [
     ),
     (
         "3  Statements",
-        "Entities, identifiers, attributes, licenses, relationships, events",
+        "Entities, identifiers, attributes, licenses and sites, relationships, events",
         "schema.py",
         "built",
     ),
     (
         "4  Computed layer",
-        "Entity matching (Splink), inferred links, timing evidence",
-        "tables defined in schema.py",
-        "planned",
+        "Splink matching, shared contacts, FRN name conflicts, timing; inferred links planned",
+        "matching/, metrics/timing.py",
+        "partial",
     ),
     (
         "5  Metrics",
         "Absorbing Markov chain, entropy, anonymity set, hops; control reach",
-        "metrics/ownership.py",
+        "metrics/ownership.py, metrics/from_db.py",
         "built",
     ),
     (
@@ -467,7 +514,7 @@ def architecture_figure() -> plt.Figure:
     ax.text(
         0.25,
         0.22,
-        "Python ≥ 3.11 · DuckDB · NumPy · SciPy · hatchling build · pytest · "
+        "Python ≥ 3.11 · DuckDB · Splink · NumPy · SciPy · hatchling build · pytest · "
         "ruff lint and format checks in GitHub Actions · AGPL-3.0",
         ha="left",
         va="center",
@@ -485,13 +532,13 @@ PIPELINE = [
         "Collect",
         "FCC ULS, Form 602 and GLEIF bulk downloads",
         "dated, fingerprinted snapshots",
-        "planned",
+        "built",
     ),
     (
         "Extract",
         "Parse rows and passages with exact locators; never edited",
         "raw records",
-        "partial",
+        "built",
     ),
     (
         "Record statements",
@@ -501,9 +548,10 @@ PIPELINE = [
     ),
     (
         "Match and infer",
-        "Splink 'possibly same' links, inferred links, timing evidence",
+        "Splink 'possibly same' links, shared contacts, name conflicts, timing; "
+        "inferred links planned",
         "explained candidate links",
-        "planned",
+        "partial",
     ),
     (
         "Measure",
@@ -690,10 +738,11 @@ def main() -> None:
         ("pipeline", pipeline_figure),
     ):
         fig = make()
-        for ext in ("pdf", "png"):
+        # pdf for the paper, png for slides, svg for the dashboard (dashboard/index.html)
+        for ext in ("pdf", "png", "svg"):
             fig.savefig(OUT_DIR / f"{name}.{ext}", dpi=300)
         plt.close(fig)
-        print(f"wrote {OUT_DIR / name}.pdf/.png")
+        print(f"wrote {OUT_DIR / name}.pdf/.png/.svg")
 
 
 if __name__ == "__main__":

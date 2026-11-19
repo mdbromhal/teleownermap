@@ -38,7 +38,7 @@ Deadlines: full paper draft due **Dec 1, 2026**; final paper (plus current tool 
 - [x] TDS negative control dropped
 - [x] Negative-control answer key stored as CSV
 - [x] User reviewed `docs/data_model.md`
-- [ ] Week 6: decide how to score case reconstruction given that FCC's bulk ownership file keeps only each filer's current filing (no 2001–2022 history); state it in Limitations
+- [x] Week 6: case reconstruction scored as a hybrid (numbers where bulk data plus `a_aatc` can rebuild a case, walk-throughs otherwise; 2026-11-19); state it in Limitations
 - [x] Retry FCC bulk download through the tool: still refused 2026-10-30; switched FCC downloads to curl (works)
 - [x] Optional: add a test job to the GitHub Actions workflow
 - [ ] Optional: open FCC 15-104 ¶¶ 14–17 to fill P4 row 7 (and get an FCC "found" de facto control label)
@@ -56,9 +56,8 @@ Deadlines: full paper draft due **Dec 1, 2026**; final paper (plus current tool 
 - [x] Update `docs/architecture.md` for ULS and GLEIF ingestion
 - [x] Optional: run tests in GitHub Actions
 
-## Week 5 — Nov 2–12: Entity matching (extended from Nov 8)
+## Week 5 — Nov 2–12: Entity matching (extended from Nov 8; leftovers moved to week 6)
 - [x] Confirm or change unlogged judgment calls from Nov 2: timing uses the closest pair of events, ties count as "as close", groups over 200k pairs are sampled; exhibits count as ownership-related by FCC code I/N or title words (owner, interest, disclosable, chart, shareholder, partner, member, control) (all confirmed 2026-11-06)
-- [ ] User: download the P3/P4 exhibits by hand and import them (`python -m teleownermap.exhibits`)
 - [x] Timing evidence for linked pairs (`python -m teleownermap.matching timing MATCH_ID --auction ID`)
 - [x] Promote GLEIF companies matched to FCC entities (`gleif.promote`, top 5 candidates + parent chains)
 - [x] Link each company's multiple FRNs with evidence ("possibly same"); records sharing one FRN are one entity (moved from weeks 3–4)
@@ -67,24 +66,40 @@ Deadlines: full paper draft due **Dec 1, 2026**; final paper (plus current tool 
 - [x] "Possibly same" links with evidence for and against; ranked candidates; never auto-chained
 - [x] Fix cross-source address hashing and rebuild the database
 - [x] "Shares contact details" evidence kept apart from "possibly same"; flag FRNs carrying unrelated names
-- [ ] Revisit: cross-source entity-type conflicts (first source loaded currently wins) and which GLEIF columns staging keeps
 - [x] User: hand-label ~200 match pairs (`python -m teleownermap.matching sample`, then `label`); `evaluate` measures match accuracy (done 2026-11-19: companies 97–100% precision at 0.9, people 84%)
 - [x] If labeled precision is poor: learn the name weights from a separate set of training labels (not needed for companies; people's weakness is mostly the FRN-sharing problem, deferred, see Stretch)
 - [x] Metrics with and without unverified top matches (`metrics/from_db.py`)
 - [x] Update `docs/architecture.md` and the schema figure (all 21 tables placed; figures regenerated 2026-11-19)
 
-## Week 6 — Nov 13–19: Evaluation
+## Week 6 — Nov 13–24: Evaluation (stretched from Nov 19; Nov 21–24 are full project days, ~8 h each)
+Carried over from week 5:
+- [ ] User: download the P3/P4 exhibits by hand and import them (`python -m teleownermap.exhibits`)
+- [ ] Revisit: cross-source entity-type conflicts (first source loaded currently wins) and which GLEIF columns staging keeps
+
+New:
+- [ ] Look into the additional datasets the advisor suggested (may change the remaining work):
+  - [ ] FCC Robocall Mitigation Database (RMD)
+  - [ ] FTC and FCC enforcement actions and press releases
+  - [ ] NANP numbering data: Operating Company Numbers (OCNs) (user to confirm the exact source the advisor meant)
+  - [ ] Paper: Hamid, Adei & Reaves, "Characterizing the Deployment of the STIR/SHAKEN Telephone Network PKI", IMC '26 (`docs/3777912.3839819.pdf`)
+
+Evaluation:
 - [ ] Case-study reconstruction (owner-revealing documents hidden), held-out cases last
 - [ ] Planted structures in a separate, clearly marked data copy
 - [ ] Negative controls (large + small legitimate carriers): FRN table drafted (`ground_truth/negative_control_frns.csv`) and report built (`python -m teleownermap.negative_controls`); waiting on user FRN verification and the decisions below
 - [ ] User: verify `ground_truth/negative_control_frns.csv` (65 rows marked "check")
-- [ ] Decide: count Form 602 named upstream parties in a view, so licensees whose intermediate parents never file reach their top parent (today almost no negative control does)
-- [ ] Decide: end an older Form 602 filing when the same licensee has a newer one (e.g. Cellco's 2010 "P" filing, still listing Vodafone, is counted alongside its 2026 filing)
-- [ ] Decide: pass criteria for negative controls, fixed before looking at final results
-- [ ] Decide: planted-structure design (patterns, counts, what counts as found, where the copy lives)
+- [x] Decided: count Form 602 named upstream parties in a third view (2026-11-19)
+- [ ] Build the "with named upstream parties" view
+- [ ] Decide: how to treat Form 602 "P" filings next to "C" filings. 805 P vs 15,122 C filings; 178 licensees have both (P is the newer one in 64), 627 have only P; Cellco's P filing has a "Proposed ownership" exhibit, and P filings fall near transfer/assignment applications 2.5× as often (16% vs 6.5%). Options: (A) user checks FCC's ULS ownership-file data definitions or Form 602 instructions for the codes first; (B) interim: where a licensee has both, use C and set P aside, labeled an assumption; (C) keep both and flag the 178 licensees and any over-allocation. A and C can run together.
+- [ ] User: look up what Form 602 filing_type C and P mean in FCC documentation
+- [x] Decided: negative-control false alarm = parent neither reached nor named upstream, or an outsider above X%
+- [ ] Decide: negative-control false-alarm details, before the final run. (1) Subsidiaries count as outsiders under the current wording (Cellco ends at GTE Corporation 18%, a Verizon subsidiary): (a) judge only the "with named upstream parties" view, if intermediate companies have named links; or (b) list each control's known corporate family in the answer key and count only owners outside it. (2) Which view is judged (suggested: named-upstream view, others reported alongside). (3) X%: suggested 10%, the threshold above which FCC requires Form 602 disclosure
+- [x] Decided: planted-structure design (3 patterns × ~10, "planted:" prefix, found = range above 0)
+- [ ] Build the planted structures
 - [ ] Results tables and figures for the paper
 
-## Week 7 — Nov 20–22: User-friendly deliverables (squeezed; web app may slip past the deadline)
+## Weeks 7–8 — Nov 25 (overflow Nov 27–28 if needed): Deliverables + paper (Nov 26 off, Thanksgiving; Nov 27–28 off too if everything is done)
+User-friendly deliverables (web app may slip past the deadline):
 - [ ] Tidy Python library API: search by licensee/FRN and by person
 - [ ] Step-by-step `SETUP.md` for non-technical users (8 GB RAM, ~20 GB disk) (draft written 2026-11-19; user to review)
 - [x] Draft `ASSUMPTIONS.md` from `decisions.md` (2026-11-19; user to review)
@@ -93,11 +108,11 @@ Deadlines: full paper draft due **Dec 1, 2026**; final paper (plus current tool 
 - [x] Local project dashboard (`dashboard/`, built 2026-11-19)
 - [ ] User: check and edit the dashboard pitch in `docs/overview.md`
 
-## Week 8 — Nov 23–29: Paper (Thanksgiving Nov 26)
+Paper:
 - [ ] Update Methods (from `methodology.md`) and write Results (user has been writing throughout)
 - [ ] Limitations and AI-use disclosure
 
-## Buffer + submission — Nov 30–Dec 7 (draft due Dec 1; final due Dec 7, 17:00)
+## Buffer + submission — Nov 29–Dec 7 (draft due Dec 1; final due Dec 7, 17:00)
 - [ ] Spare week for anything that slipped
 - [ ] Submit full draft (Dec 1)
 - [ ] Revise paper; fix slide/paper inconsistencies ($113M vs $133M, "Afron", "O'Conner", "et. al.", Feamster attribution)

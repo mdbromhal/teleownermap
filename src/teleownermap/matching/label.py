@@ -98,42 +98,185 @@ def write_labels(rows: list[dict], path: Path = LABELS_PATH) -> None:
     tmp.replace(path)
 
 
+WIDTH = 78
+INTRO = """
+HOW TO LABEL
+------------
+For each pair you see two records, A and B. Decide whether they are the SAME LEGAL ENTITY.
+
+  SAME       = one and the same company/person/body, e.g.
+               - the same company registered under two FRNs
+               - a company and its own old name (renamed)
+               - a typo or spelling variant ("SNR Wireless LicenseCo" / "LOCENSECO")
+               - the same company in FCC and in GLEIF
+  DIFFERENT  = two separate legal entities, even if closely related, e.g.
+               - a parent and its subsidiary ("Acme Television" / "Acme Television
+                 Licenses of Missouri")
+               - sister companies or affiliates sharing an office
+               - two cities, two funds, "Partners II" vs "Partners III"
+  UNSURE     = you can't tell from what is shown
+
+Sharing an address, phone or email does NOT by itself make two records the same:
+affiliates and clients of one law firm share those all the time.
+
+KEYS (then press Enter)
+  s = same    d = different    u = unsure
+  b = back to the previous pair (to change an answer)
+  n = skip to the next pair without answering
+  h = show this help again
+  q = save and quit (you can resume later where you left off)
+
+NOTES
+  After each answer you are asked for an optional note: type it and press Enter, or just
+  press Enter to skip. Notes are saved in ground_truth/match_labels.csv, which is PUBLIC
+  on GitHub, so never write names or personal details in a note.
+
+Every answer is saved immediately. Checking a record on the FCC or GLEIF website is a live
+lookup that leaves a trace on their servers.
+"""
+FIELD_LABELS = {
+    "name": "Name", "other_names": "Other names", "address": "Address",
+    "legal_address": "Legal address", "hq_address": "HQ address",
+    "jurisdiction": "Jurisdiction", "legal_form": "Legal form", "entity_status": "Status",
+    "lei_registration_status": "LEI status", "address_state": "State",
+    "address_country": "Country", "citizenship": "Citizenship",
+    "owner": "Owner/controller", "filings": "FCC filings",
+    "gleif_dates": "GLEIF dates",
+}  # fmt: skip
+
+
+class LabelSession:
+    """Moves through the sample, records answers and saves after each one, so labeling can
+    stop and resume anywhere. Earlier answers can be revisited and changed."""
+
+    def __init__(self, path: Path = LABELS_PATH, review: bool = False):
+        """`review`: a second round over only the pairs answered "unsure" or skipped (as
+        they stood when the session started), from the first of them."""
+        self.path = path
+        self.rows = read_labels(path)
+        self.review = review
+        self.order = [i for i, r in enumerate(self.rows)
+                      if not review or r["label"] in ("", "unsure")]  # fmt: skip
+        self.pos = 0 if review else self.first_unlabeled()
+
+    def first_unlabeled(self) -> int:
+        return next((i for i, r in enumerate(self.rows) if not r["label"]), len(self.rows))
+
+    @property
+    def index(self) -> int:
+        """Row number in the labels file of the current pair."""
+        return self.order[self.pos] if not self.finished else len(self.rows)
+
+    @property
+    def done(self) -> int:
+        return sum(bool(r["label"]) for r in self.rows)
+
+    @property
+    def finished(self) -> bool:
+        return self.pos >= len(self.order)
+
+    @property
+    def current(self) -> dict | None:
+        return None if self.finished else self.rows[self.index]
+
+    def answer(self, label: str, note: str = "") -> None:
+        if label not in ANSWERS.values():
+            raise ValueError(f"unknown label {label!r}")
+        row = self.rows[self.index]
+        row["label"], row["note"] = label, note.strip()
+        row["labeled_at"] = dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
+        write_labels(self.rows, self.path)
+        self.pos += 1
+
+    def back(self) -> None:
+        self.pos = max(0, self.pos - 1)
+
+    def forward(self) -> None:
+        self.pos = min(len(self.order), self.pos + 1)
+
+
 # -- showing a pair ---------------------------------------------------------------------
 
 
-def describe(con: duckdb.DuckDBPyConnection, entity_id: str) -> list[str]:
-    """Plain, non-sensitive facts about one entity, for the labeler."""
-    etype = con.execute("SELECT entity_type, labels FROM entities WHERE entity_id = ?",
+def describe(con: duckdb.DuckDBPyConnection, entity_id: str) -> list[tuple[str, list[str]]]:
+    """Plain, non-sensitive facts about one entity, as (field, values), for the labeler."""
+    etype = con.execute("SELECT entity_type FROM entities WHERE entity_id = ?",
                         [entity_id]).fetchone()  # fmt: skip
-    lines = [f"ID: {entity_id}" + (f"  type: {etype[0]}" if etype else "")]
+    etype_text = etype[0] if etype else "unknown"
+    fields: list[tuple[str, list[str]]] = [("ID", [entity_id]), ("Type", [etype_text])]
     if con.execute("SELECT count(*) FROM frn_name_conflicts WHERE entity_id = ?",
                    [entity_id]).fetchone()[0]:  # fmt: skip
-        lines.append(f"  FLAG: {NAME_CONFLICT_FLAG}")
-    for name, values in con.execute(
+        fields.append(("FLAG", [f"This FRN {NAME_CONFLICT_FLAG}"]))
+    rows = con.execute(
         """
-        SELECT name, list(DISTINCT value ORDER BY value) FROM attributes
+        SELECT CASE WHEN name LIKE 'other_name_%' THEN 'other_names' ELSE name END AS field,
+               list(DISTINCT value ORDER BY value) FROM attributes
         WHERE entity_id = ? AND NOT is_sensitive AND value IS NOT NULL
           AND (name IN ('name', 'address', 'jurisdiction', 'legal_form', 'entity_status',
                         'address_state', 'address_country', 'citizenship', 'legal_address',
                         'hq_address', 'lei_registration_status')
                OR name LIKE 'other_name_%')
-        GROUP BY name ORDER BY name
+        GROUP BY ALL
         """,
         [entity_id],
-    ).fetchall():
-        shown = values[:6] + ([f"... {len(values) - 6} more"] if len(values) > 6 else [])
-        lines.append(f"  {name}: " + " | ".join(shown))
-    for (parent,) in con.execute(
+    ).fetchall()
+    found = dict(rows)
+    owners = [o for (o,) in con.execute(
         """
         SELECT DISTINCT coalesce(a.value, r.interested_party_id) FROM relationships r
         LEFT JOIN attributes a ON a.entity_id = r.interested_party_id AND a.name = 'name'
         WHERE r.subject_entity_id = ? AND r.graph IN ('equity', 'control')
-        LIMIT 5
+        ORDER BY 1
         """,
         [entity_id],
-    ).fetchall():
-        lines.append(f"  owner/controller: {parent}")
-    return lines
+    ).fetchall()]  # fmt: skip
+    if owners:
+        found["owner"] = owners
+    if entity_id.startswith("lei:"):
+        found["gleif_dates"] = [f"{kind.replace('_', ' ')}: {when}" for kind, when in con.execute(
+            "SELECT event_type, date FROM events WHERE entity_id = ? ORDER BY date",
+            [entity_id]).fetchall()]  # fmt: skip
+    else:
+        found["filings"] = filing_dates(con, entity_id)
+    found = {k: v for k, v in found.items() if v}
+    for key in FIELD_LABELS:  # fixed order, names first
+        if key in found:
+            fields.append((FIELD_LABELS[key], found[key]))  # every value, never cut short
+    return fields
+
+
+def filing_dates(con: duckdb.DuckDBPyConnection, entity_id: str) -> list[str]:
+    """When this FRN shows up in FCC filings: its own applications and filings, and filings
+    that name it as an owner, assignor, transferor or contact. One line: first to last date,
+    and on how many dates."""
+    first, last, n = con.execute(
+        """
+        SELECT min(d), max(d), count(DISTINCT d) FROM (
+            SELECT date AS d FROM events WHERE entity_id = $1
+            UNION ALL
+            SELECT filing_date FROM relationships
+            WHERE (interested_party_id = $1 OR subject_entity_id = $1)
+              AND filing_date IS NOT NULL
+        )
+        """,
+        [entity_id],
+    ).fetchone()
+    if first is None:
+        return []
+    if first == last:
+        return [f"{first} (one date)"]
+    return [f"{first} to {last} ({n} dates)"]
+
+
+def render_record(title: str, fields: list[tuple[str, list[str]]]) -> str:
+    """One record as an aligned block: each value on its own line."""
+    width = max(len(f) for f, _ in fields) + 2
+    lines = [f"  {title}", "  " + "-" * len(title)]
+    for field, values in fields:
+        for i, value in enumerate(values):
+            label = f"{field}:" if i == 0 else ""
+            lines.append(f"    {label:<{width}}{value}")
+    return "\n".join(lines)
 
 
 def shared_hashes(con: duckdb.DuckDBPyConnection, a: str, b: str) -> list[str]:
@@ -151,36 +294,79 @@ def shared_hashes(con: duckdb.DuckDBPyConnection, a: str, b: str) -> list[str]:
             """,
             [a, b, list(names), list(names)],
         ).fetchone()[0]
-        out.append(f"same {field}: {'yes' if same else 'no / unknown'}")
+        out.append(f"same {field}: {'YES' if same else 'no'}")
     return out
 
 
-def label_cli(con: duckdb.DuckDBPyConnection, path: Path = LABELS_PATH) -> None:
-    rows = read_labels(path)
-    todo = [r for r in rows if not r["label"]]
-    print(f"{len(rows) - len(todo)} of {len(rows)} labeled. Answer s(ame) / d(ifferent) / "
-          "u(nsure), optionally followed by a note; q to stop.\n"
-          "Checking a record on the FCC or GLEIF site is a live lookup that leaves a trace "
-          "on their servers.")  # fmt: skip
-    for row in todo:
-        print("\n" + "=" * 78)
-        print("\n".join(describe(con, row["entity_a"])))
-        print("-" * 78)
-        print("\n".join(describe(con, row["entity_b"])))
-        print("-" * 78)
-        print("  " + "; ".join(shared_hashes(con, row["entity_a"], row["entity_b"])))
+def render_pair(con: duckdb.DuckDBPyConnection, session: LabelSession) -> str:
+    row = session.current
+    if session.review:
+        done = f"pair {session.index + 1} of {len(session.rows)}"
+        head = f"ROUND TWO: {session.pos + 1} of {len(session.order)}"
+    else:
+        done = f"{session.done} of {len(session.rows)} labeled"
+        head = f"PAIR {session.index + 1} of {len(session.rows)}"
+    current = f"   (your current answer: {row['label'].upper()})" if row["label"] else ""
+    note = [f'  Your note: "{row["note"]}"', ""] if row["note"] else []
+    shared = shared_hashes(con, row["entity_a"], row["entity_b"])
+    return "\n".join([
+        "", "", "=" * WIDTH,
+        f"{head}{current}".ljust(WIDTH - len(done)) + done,
+        "=" * WIDTH, "",
+        render_record("RECORD A", describe(con, row["entity_a"])), "",
+        render_record("RECORD B", describe(con, row["entity_b"])), "",
+        "  SHARED DETAILS (compared privately; values not shown)",
+        "  " + "-" * 53,
+        "    " + "   ".join(shared[:3]),
+        "    " + "   ".join(shared[3:]),
+        "", *note,
+        "-" * WIDTH,
+    ])  # fmt: skip
+
+
+def label_cli(con: duckdb.DuckDBPyConnection, path: Path = LABELS_PATH, ask=input,
+              review: bool = False) -> None:  # fmt: skip
+    """Terminal labeling: one pair at a time, answer then optional note, saved at once.
+    `review`: round two over the pairs answered "unsure" or skipped."""
+    session = LabelSession(path, review=review)
+    print(INTRO)
+    if review:
+        print(f"ROUND TWO: {len(session.order)} pairs you answered UNSURE or skipped. Answer "
+              "s/d/u again;\nEnter at the note prompt keeps your first-round note.\n")  # fmt: skip
+    ask("Press Enter to start. ")
+    while not session.finished:
+        print(render_pair(con, session))
         while True:
-            answer = input("same / different / unsure? ").strip()
-            if answer.lower() == "q":
-                write_labels(rows, path)
-                return
-            if answer[:1].lower() in ANSWERS:
-                row["label"] = ANSWERS[answer[0].lower()]
-                row["note"] = answer[1:].strip()
-                row["labeled_at"] = dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
-                write_labels(rows, path)
+            key = ask("Same legal entity?  s = same, d = different, u = unsure "
+                      "(b = back, n = skip, h = help, q = quit): ").strip().lower()[:1]  # fmt: skip
+            if key in ANSWERS or key in ("b", "n", "h", "q"):
                 break
-    print("All pairs labeled.")
+            print("  Please type s, d, u, b, n, h or q and press Enter.")
+        if key == "q":
+            again = (
+                ("`label --review` again to continue (it restarts at the first pair still unsure)")
+                if review
+                else "`label` again to continue where you left off"
+            )
+            print(f"\nSaved. {session.done} of {len(session.rows)} labeled. Run {again}.")
+            return
+        if key == "h":
+            print(INTRO)
+        elif key == "b":
+            session.back()
+        elif key == "n":
+            session.forward()
+        else:
+            old = session.current["note"]
+            hint = f' (Enter keeps "{old}"; type - to remove it)' if old else " (Enter to skip)"
+            note = ask(f"Optional note, public on GitHub, no names{hint}: ").strip()
+            note = old if note == "" else ("" if note == "-" else note)
+            session.answer(ANSWERS[key], note)
+            print(f"  Saved: {ANSWERS[key].upper()}" + (f'  note: "{note}"' if note else ""))
+    left = sum(r["label"] in ("", "unsure") for r in session.rows)
+    print(f"\nEnd of the list. {session.done} of {len(session.rows)} labeled, {left} unsure "
+          "or skipped.\nNext: python -m teleownermap.matching evaluate (or label --review "
+          "for another round)")  # fmt: skip
 
 
 # -- accuracy ---------------------------------------------------------------------------

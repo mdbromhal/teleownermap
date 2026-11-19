@@ -144,12 +144,12 @@ def _gleif_table(con: duckdb.DuckDBPyConnection, lei2: str) -> None:
                'lei:' || n.lei AS entity_id, 'gleif' AS source,
                CASE n.category {cases} ELSE NULL END AS entity_type,
                core AS name_core, suffix, split_part(core, ' ', 1) AS name_token1,
-               nullif(list_filter([g.legal_hmac_full, g.hq_hmac_full], x -> x IS NOT NULL), [])
-                   AS full_hashes,
+               nullif(list_filter([g.legal_hmac_full, g.hq_hmac_full],
+                   lambda x: x IS NOT NULL), []) AS full_hashes,
                nullif(list_distinct(list_filter([g.legal_hmac_zip, g.hq_hmac_zip],
-                   x -> x IS NOT NULL)), []) AS zip_hashes,
+                   lambda x: x IS NOT NULL)), []) AS zip_hashes,
                nullif(list_distinct(list_filter([g.legal_hmac_city, g.hq_hmac_city],
-                   x -> x IS NOT NULL)), []) AS city_hashes,
+                   lambda x: x IS NOT NULL)), []) AS city_hashes,
                NULL::VARCHAR[] AS phone_hashes, NULL::VARCHAR[] AS email_hashes
         FROM names n JOIN gleif_entities g ON g.lei = n.lei AND g.source_id = $1
         """,

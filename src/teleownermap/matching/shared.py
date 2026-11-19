@@ -43,7 +43,7 @@ def shared_with(con: duckdb.DuckDBPyConnection, entity_id: str,
     params: list = [entity_id] + ([max_commonness] if max_commonness else [])
     rows = con.execute(
         f"""
-        SELECT kind, commonness, list_filter(entity_ids, e -> e <> $1)
+        SELECT kind, commonness, list_filter(entity_ids, lambda e: e <> $1)
         FROM shared_contacts WHERE list_contains(entity_ids, $1) {where.replace("?", "$2")}
         ORDER BY commonness, kind
         """,

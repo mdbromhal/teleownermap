@@ -34,7 +34,9 @@ PRIOR_RECALL = 0.6  # assumed share of true matches the near-certain rules find
 
 
 def train(con: duckdb.DuckDBPyConnection, run: Run) -> Linker:
-    db = DuckDBAPI(connection=con)
+    # Splink gets its own cursor (same database, memory and thread caps): DuckDB 2.0 refuses
+    # new work on a connection whose last result wasn't fully fetched.
+    db = DuckDBAPI(connection=con.cursor())
     dfs = [db.register(t, table_name=t) for t in run.tables]
     settings = SettingsCreator(
         link_type=run.link_type,

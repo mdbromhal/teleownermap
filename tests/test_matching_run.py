@@ -265,3 +265,100 @@ def test_frn_with_unrelated_names_is_flagged_on_its_matches(con):
         [city, state],
     ).fetchall()
     assert rows == [(0.0,)]
+
+
+def test_label_session_saves_each_answer_and_can_go_back(tmp_path):
+    from teleownermap.matching import label
+
+    path = tmp_path / "labels.csv"
+    rows = [dict(zip(label.FIELDS, (f"frn:{i}", f"frn:{i + 10}", "org_fcc", "s", "", "", ""),
+                     strict=True)) for i in range(3)]  # fmt: skip
+    rows[0]["label"] = "same"
+    label.write_labels(rows, path)
+    s = label.LabelSession(path)
+    assert s.index == 1 and s.done == 1  # resumes at the first unlabeled pair
+    s.answer("different", "  sister company  ")
+    assert label.read_labels(path)[1]["label"] == "different"
+    assert label.read_labels(path)[1]["note"] == "sister company"
+    s.back()
+    s.back()
+    s.answer("unsure")  # change an earlier answer
+    assert [r["label"] for r in label.read_labels(path)] == ["unsure", "different", ""]
+    s.forward()
+    s.answer("same")
+    assert s.finished and s.current is None and s.done == 3
+    with pytest.raises(ValueError):
+        label.LabelSession(path).answer("maybe")
+
+
+def test_labeler_shows_filing_dates_including_seller_side():
+    from teleownermap.matching import label
+
+    db = connect()
+    db.execute("INSERT INTO sources (source_id, source_type, retrieved_at, sha256, "
+               "snapshot_label) VALUES ('fcc', 'fcc_uls_bulk', now(), 'x', 's')")  # fmt: skip
+    for rid in ("r1", "r2", "r3"):
+        db.execute("INSERT INTO records VALUES (?, 'fcc', 'x', NULL, 't')", [rid])
+    for eid in ("frn:1", "frn:2", "frn:3", "lei:L"):
+        db.execute("INSERT INTO entities (entity_id, entity_type) VALUES (?, 'company')", [eid])
+    db.execute("INSERT INTO events VALUES ('e1', 'frn:1', NULL, 'assignment_application', "
+               "DATE '2013-05-28', 'day', 'r1')")  # fmt: skip
+    db.execute("INSERT INTO events VALUES ('e2', 'lei:L', NULL, 'lei_registration', "
+               "DATE '2018-11-09', 'day', 'r3')")  # fmt: skip
+    # frn:1 sells a license to frn:2 in 2018: only a relationship row names the seller.
+    db.execute("INSERT INTO relationships (rel_id, interested_party_id, subject_entity_id, "
+               "interest_type, graph, basis, assertion_status, filing_date, record_id) VALUES "
+               "('x', 'frn:1', 'frn:2', 'assignor', 'none', 'documented', 'stated', "
+               "DATE '2018-03-20', 'r2')")  # fmt: skip
+    assert label.filing_dates(db, "frn:1") == ["2013-05-28 to 2018-03-20 (2 dates)"]
+    assert label.filing_dates(db, "frn:2") == ["2018-03-20 (one date)"]
+    assert label.filing_dates(db, "frn:3") == []
+    fields = dict(label.describe(db, "frn:1"))
+    assert fields["FCC filings"] == ["2013-05-28 to 2018-03-20 (2 dates)"]
+    assert "FCC filings" not in dict(label.describe(db, "frn:3"))
+    assert dict(label.describe(db, "lei:L"))["GLEIF dates"] == ["lei registration: 2018-11-09"]
+
+
+def test_review_session_visits_only_unsure_and_skipped(tmp_path):
+    from teleownermap.matching import label
+
+    path = tmp_path / "labels.csv"
+    answers = ["same", "unsure", "different", "", "unsure"]
+    rows = [dict(zip(label.FIELDS, (f"frn:{i}", f"frn:{i + 10}", "org_fcc", "s", a, "n", ""),
+                     strict=True)) for i, a in enumerate(answers)]  # fmt: skip
+    label.write_labels(rows, path)
+    s = label.LabelSession(path, review=True)
+    assert s.order == [1, 3, 4] and s.index == 1
+    s.answer("same", "checked")
+    assert s.index == 3
+    s.back()
+    assert s.index == 1  # back stays within the round
+    s.forward()
+    s.forward()
+    s.answer("unsure")
+    assert s.finished
+    assert [r["label"] for r in label.read_labels(path)] == [
+        "same",
+        "same",
+        "different",
+        "",
+        "unsure",
+    ]
+    assert label.LabelSession(path, review=True).order == [3, 4]  # next round
+
+
+def test_text_labeler_answers_notes_back_and_quit(con, tmp_path, capsys):
+    from teleownermap.matching import label
+
+    path = tmp_path / "labels.csv"
+    label.write_labels(label.draw_sample(con, 6), path)
+    keys = iter(["", "x", "s", "renamed", "b", "d", "", "q"])
+    label.label_cli(con, path, ask=lambda prompt: next(keys))
+    rows = label.read_labels(path)
+    # Pair 1: same + note, then went back and changed to different, Enter kept the note.
+    assert (rows[0]["label"], rows[0]["note"]) == ("different", "renamed")
+    assert all(not r["label"] for r in rows[1:])
+    out = capsys.readouterr().out
+    assert "SAME LEGAL ENTITY" in out and "PUBLIC" in out  # the help explains both
+    assert "RECORD A" in out and "RECORD B" in out and "=" * 78 in out
+    assert "Please type s, d, u" in out  # invalid key is explained, not ignored

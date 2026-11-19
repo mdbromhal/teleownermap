@@ -3,6 +3,7 @@
     python -m teleownermap.matching run [--only org_fcc org_gleif person_fcc]
     python -m teleownermap.matching sample [--n 200]   # draw the hand-labeling sample once
     python -m teleownermap.matching label              # label pairs (resumable)
+    python -m teleownermap.matching label --review     # round two: unsure and skipped pairs
     python -m teleownermap.matching evaluate           # writes results/match_eval.md
     python -m teleownermap.matching timing MATCH_ID (--auction ID | --service CODE)
                                            [--types form_175_filing ...]
@@ -59,6 +60,9 @@ def main() -> None:
     parser.add_argument("--auction", help="timing: compare with this auction's licensees")
     parser.add_argument("--service", help="timing: compare with this radio service's licensees")
     parser.add_argument("--types", nargs="*", help="timing: event types (default: all)")
+    parser.add_argument(
+        "--review", action="store_true", help="label: only the pairs answered unsure or skipped"
+    )
     args = parser.parse_args()
     con = connect(args.db)
     if args.command == "run":
@@ -77,7 +81,7 @@ def main() -> None:
         label.write_labels(rows)
         print(f"wrote {len(rows)} pairs to {label.LABELS_PATH}")
     elif args.command == "label":
-        label.label_cli(con)
+        label.label_cli(con, review=args.review)
     elif args.command == "timing":
         if not args.match_id or not (args.auction or args.service):
             raise SystemExit("timing needs MATCH_ID and --auction or --service")

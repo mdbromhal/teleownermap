@@ -117,3 +117,95 @@ def test_match_timing_against_auction_group(con):
     res = match_timing(con, "m1", group)
     assert res.days == 1 and res.percentile == 0 and res.small_group
     assert res.entities == 7 and res.comparisons == 20
+
+
+def _named(con, rid, owner, owned, hi, itype="named_indirect_holder", filed=None):
+    con.execute(
+        "INSERT INTO relationships (rel_id, interested_party_id, subject_entity_id, "
+        "interest_type, graph, share_min, share_max, filing_date, basis, assertion_status, "
+        "record_id) VALUES (?, ?, ?, ?, 'none', 0.0, ?, ?, 'documented', 'stated', 'r')",
+        [rid, owner, owned, itype, hi, filed],
+    )
+
+
+def test_named_upstream_view_adds_modeled_links_with_zero_lower_bound(con):
+    from teleownermap.metrics.from_db import NAMED_LABEL
+
+    for eid in ("frn:TOP", "frn:GRAND", "frn:LATE"):
+        con.execute("INSERT INTO entities (entity_id, entity_type) VALUES (?, 'company')", [eid])
+    _named(con, "ind", "frn:TOP", "frn:X", 1.0)
+    _named(con, "hold", "frn:GRAND", "frn:TOP", 0.5, itype="named_holding")  # walked further
+    _named(con, "dup", "frn:P", "frn:X", 1.0)  # P already holds 60% directly: not widened
+    _named(con, "late", "frn:LATE", "frn:X", 1.0, filed=dt.date(2027, 1, 1))
+    assert {s.owner for s in load_graph(con, "frn:X", SNAP, "documented").stakes} == {"frn:P"}
+    g = load_graph(con, "frn:X", SNAP, "named_upstream")
+    named = {(s.owner, s.owned): (s.lo, s.hi) for s in g.stakes if s.rel_ids[0] != "fcc602"}
+    assert named == {("frn:TOP", "frn:X"): (0.0, 1.0), ("frn:GRAND", "frn:TOP"): (0.0, 0.5)}
+    assert all(NAMED_LABEL in s.notes[0] for s in g.stakes if s.rel_ids[0] != "fcc602")
+    assert not g.aliases  # unverified matches stay out of this view
+    res = analyze_entity(con, "frn:X", SNAP)
+    doc, mod = res["documented"].ownership, res["named_upstream"].ownership
+    # Low end: named links at 0, so the documented result.
+    assert mod.probabilities["frn:P"][1] == pytest.approx(doc.probabilities["frn:P"][1])
+    # High end: X's owners sum to 160% and are scaled down together (P to 60/160).
+    assert mod.probabilities["frn:P"][0] == pytest.approx(0.6 / 1.6)
+    assert "frn:X" in mod.overallocated
+    lo, hi = mod.probabilities["unknown:frn:TOP"]
+    assert lo == pytest.approx(0.0) and hi == pytest.approx(1.0 / 1.6)
+
+
+def _cp_db():
+    """Filer X has a current (C) and a proposed (P) Form 602; filer Y has only a P filing."""
+    import json
+
+    con = connect()
+    con.execute(
+        "INSERT INTO sources (source_id, source_type, title, retrieved_at, sha256, "
+        "snapshot_label) VALUES ('own', 'fcc_uls_bulk', 'owner.zip', now(), 'x', '2026-10-25')"
+    )
+    for eid in ("frn:X", "frn:Y", "frn:P", "frn:Z", "frn:W"):
+        con.execute("INSERT INTO entities (entity_id, entity_type) VALUES (?, 'company')", [eid])
+    filings = (("O1", "1", "C", "frn:X"), ("O2", "2", "P", "frn:X"), ("O3", "3", "P", "frn:Y"))
+    for rid, usi, ft, filer in filings:
+        raw = {"record_type": "O", "unique_system_identifier": usi, "filing_type": ft,
+               "form_num": "602"}  # fmt: skip
+        con.execute("INSERT INTO records VALUES (?, 'own', 'x', ?, 't')", [rid, json.dumps(raw)])
+        con.execute("INSERT INTO entity_records VALUES (?, ?)", [filer, rid])
+        counsel = f"{rid}/counsel"  # the filing's counsel is not its filer
+        con.execute("INSERT INTO entities (entity_id, entity_type) VALUES (?, 'company')",
+                    [counsel])  # fmt: skip
+        con.execute("INSERT INTO entity_records VALUES (?, ?)", [counsel, rid])
+    for rel_id, usi, ft, owner, owned in (("c_rel", "1", "C", "frn:P", "frn:X"),
+                                          ("p_rel", "2", "P", "frn:Z", "frn:X"),
+                                          ("p_only", "3", "P", "frn:W", "frn:Y")):  # fmt: skip
+        raw = {"record_type": "D", "unique_system_identifier": usi}
+        con.execute("INSERT INTO records VALUES (?, 'own', 'x', ?, 't')",
+                    [f"D{rel_id}", json.dumps(raw)])  # fmt: skip
+        con.execute(
+            "INSERT INTO relationships (rel_id, interested_party_id, subject_entity_id, "
+            "interest_type, graph, share_min, share_max, basis, assertion_status, labels, "
+            "record_id) VALUES (?, ?, ?, 'shareholding', 'equity', 1.0, 1.0, 'documented', "
+            "'stated', ?, ?)",
+            [rel_id, owner, owned, ["form_602", f"filing_type:{ft}"], f"D{rel_id}"],
+        )
+    return con
+
+
+def test_cp_rule_drops_proposed_links_when_a_current_filing_exists():
+    from teleownermap.metrics.from_db import PROPOSED_LABEL, filing_rule
+
+    con = _cp_db()
+    rule = filing_rule(con)
+    assert rule.dropped == {"p_rel"} and rule.proposed == {"p_only"}
+    assert rule.both_filers == {"frn:X"} and rule.p_only_filers == {"frn:Y"}
+    for view in ("documented", "named_upstream"):
+        assert {s.owner for s in load_graph(con, "frn:X", SNAP, view).stakes} == {"frn:P"}
+    [stake] = load_graph(con, "frn:Y", SNAP).stakes
+    assert stake.owner == "frn:W" and any(PROPOSED_LABEL in n for n in stake.notes)
+
+
+def test_cp_rule_is_empty_without_an_ownership_snapshot(con):
+    from teleownermap.metrics.from_db import filing_rule
+
+    rule = filing_rule(con)
+    assert not rule.dropped and not rule.proposed and not rule.p_only_filers

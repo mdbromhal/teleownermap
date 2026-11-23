@@ -109,6 +109,83 @@ def test_add_twice_is_harmless(con, tmp_path):
     assert con.execute("SELECT count(*) FROM exhibit_files").fetchone()[0] == 1
 
 
+def test_plan_then_import_dir(con, tmp_path):
+    rows = exhibits.plan_downloads(con, ["0004122032"])
+    # Ownership-related only by default: the indirect-ownership exhibit and the
+    # "OWNERSHIP FILING" one, not the waiver request.
+    assert [r["save_as"] for r in rows] == ["0004122032_1.pdf", "0004122032_2.pdf"]
+    assert len(exhibits.plan_downloads(con, ["0004122032"], include_all=True)) == 3
+    manifest = tmp_path / "list.csv"
+    exhibits.write_manifest(rows, manifest)
+    folder = tmp_path / "dl"
+    folder.mkdir()
+    make_pdf(folder / "0004122032_1.pdf", ["NTT holds 61%"])
+    (folder / "0004122032_2.pdf").write_text("<html>Access Denied</html>")
+    results = dict(exhibits.import_dir(con, folder, manifest, data_dir=tmp_path))
+    assert results["0004122032_1.pdf"].startswith("imported: 1 pages")
+    assert results["0004122032_2.pdf"].startswith("rejected")
+    # Once read, an exhibit drops out of the next plan.
+    assert [r["save_as"] for r in exhibits.plan_downloads(con, ["0004122032"])] == [
+        "0004122032_2.pdf"
+    ]
+
+
+def test_format_groups_attachments_under_one_url(con):
+    text = exhibits.format_downloads(exhibits.plan_downloads(con, ["0004122032"]))
+    assert text.count("applId=2572134") == 1
+    assert "Save as:  0004122032_1.pdf" in text and "Save as:  0004122032_2.pdf" in text
+
+
+def test_walk_waits_for_n_and_stops_on_q(con, tmp_path, capsys):
+    filers = [{"frn": "0004122032", "case": "X"}]
+    answers = iter([])
+    exhibits.walk(con, filers, tmp_path / "m.csv", ask=lambda _: next(answers))
+    out = capsys.readouterr().out
+    assert "[1 of 1]" in out and "Done." in out  # last filer: no prompt
+    assert (tmp_path / "m.csv").exists()
+
+
+def test_one_pdf_listed_under_two_codes_is_one_download(tmp_path):
+    path = tmp_path / "owner.zip"
+    same = {"attachment_desc": "Ownership Explanation", "attachment_date": "07/18/2013",
+            "attachment_filename": "MCLM DIP Ownership Explanation.pdf"}  # fmt: skip
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("_O.dat", line("O", frn_filer="0021093794", filer_name="MC/LM DIP"))
+        zf.writestr(
+            "_T.dat",
+            "\r\n".join([line("T", attachment_code="O", **same),
+                         line("T", attachment_code="I", **same)]),
+        )  # fmt: skip
+    con = connect()
+    con.execute(
+        "INSERT INTO sources (source_id, source_type, title, retrieved_at, sha256, "
+        "snapshot_label) VALUES ('s', 'fcc_uls_bulk', 'owner.zip', now(), 'x', '2026-10-25')"
+    )
+    fcc_owner.load(con, path, "s", b"k" * 32)
+    rows = exhibits.plan_downloads(con, ["0021093794"])
+    assert len(rows) == 1 and rows[0]["fcc_filename"] == "MCLM DIP Ownership Explanation.pdf"
+    manifest = tmp_path / "m.csv"
+    exhibits.write_manifest(rows, manifest)
+    folder = tmp_path / "dl"
+    folder.mkdir()
+    make_pdf(folder / rows[0]["save_as"], ["Sandra DePriest"])
+    exhibits.import_dir(con, folder, manifest, data_dir=tmp_path)
+    assert all(e.read for e in exhibits.list_exhibits(con, "0021093794"))
+
+
+def test_skip_drops_exhibit_from_plan_and_unskip_restores_it(con):
+    first = exhibits.plan_downloads(con, ["0004122032"])[0]["exhibit_record_id"]
+    ex = next(e for e in exhibits.list_exhibits(con, "0004122032") if e.record_id == first)
+    exhibits.skip_exhibit(con, ex, "replaced by a later attachment")
+    assert first not in [
+        r["exhibit_record_id"] for r in exhibits.plan_downloads(con, ["0004122032"])
+    ]
+    again = next(e for e in exhibits.list_exhibits(con, "0004122032") if e.record_id == first)
+    assert again.skip_reason == "replaced by a later attachment" and again.number == ex.number
+    exhibits.unskip_exhibit(con, ex)
+    assert first in [r["exhibit_record_id"] for r in exhibits.plan_downloads(con, ["0004122032"])]
+
+
 def test_non_pdf_is_rejected(con, tmp_path):
     ex = exhibits.list_exhibits(con, "0002081616")[0]
     page = tmp_path / "attachmentViewRD"

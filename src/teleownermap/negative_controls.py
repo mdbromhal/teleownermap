@@ -5,10 +5,15 @@ Inputs (ground_truth/):
 - negative_control_frns.csv: every FRN of each control, one per row (docs/decisions.md),
   drafted from current-license names and verified by the user (`verified` column).
 
-For each FRN this reports, in both views (documented; including unverified top matches):
+For each FRN this reports, in all three views (documented; including unverified top matches;
+with Form 602 named upstream parties counted as modeled links of 0 up to their stated share):
 the known owners with their probability ranges, the unknown and public shares, entropy,
 anonymity set size and control reach, and whether any owner's name contains the expected
 top parent's name. It does not decide pass/fail; the pass criteria are a separate decision.
+The summary also marks over-allocation (owners summing over 100%) per view, whether Form
+602 proposed (P) filings were used (the C/P rule in metrics/from_db.py), and splits the
+counts into FRNs with and without active licenses (inactive FRNs are included but reported
+separately, docs/decisions.md).
 
 Run `python -m teleownermap.negative_controls --db PATH` to write results/negative_controls.md.
 """
@@ -24,7 +29,18 @@ from pathlib import Path
 
 import duckdb
 
-from teleownermap.metrics.from_db import LicenseeResult, analyze_entity
+from teleownermap.metrics.from_db import (
+    PROPOSED_LABEL,
+    FilingRule,
+    LicenseeResult,
+    analyze_entity,
+    filing_rule,
+)
+from teleownermap.metrics.ownership import (
+    ClosedOwnershipLoopError,
+    analyze_range,
+    unknown_owner,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTROLS = ROOT / "ground_truth" / "negative_controls.csv"
@@ -42,6 +58,8 @@ class ControlFrn:
     expected_top_parent: str
     include: str
     verified: str
+    active_licenses: int = 1
+    """Active licenses at the snapshot (from the FRN table); 0 means inactive."""
 
 
 def _core(name: str) -> str:
@@ -50,8 +68,14 @@ def _core(name: str) -> str:
     return " ".join(LEGAL_FORMS.sub(" ", s).split())
 
 
+def control_parents(controls: Path = CONTROLS) -> dict[str, str]:
+    """control_id -> expected top parent, for every control in the answer key."""
+    with controls.open(newline="") as f:
+        return {r["control_id"]: r["expected_top_parent"] for r in csv.DictReader(f)}
+
+
 def load(include: set[str], controls: Path = CONTROLS, frns: Path = FRNS) -> list[ControlFrn]:
-    parents = {r["control_id"]: r["expected_top_parent"] for r in csv.DictReader(controls.open())}
+    parents = control_parents(controls)
     out = []
     for r in csv.DictReader(frns.open()):
         if r["draft_include"] in include and r["frn"]:
@@ -63,6 +87,7 @@ def load(include: set[str], controls: Path = CONTROLS, frns: Path = FRNS) -> lis
                     parents.get(r["control_id"], ""),
                     r["draft_include"],
                     r.get("verified", ""),
+                    int(r.get("active_licenses") or 0) if "active_licenses" in r else 1,
                 )
             )
     return out
@@ -88,22 +113,46 @@ def snapshot_date(con: duckdb.DuckDBPyConnection) -> dt.date:
 
 
 def named_upstream(
-    con: duckdb.DuckDBPyConnection, nodes: list[str], snapshot: dt.date
+    con: duckdb.DuckDBPyConnection,
+    nodes: list[str],
+    snapshot: dt.date,
+    dropped: frozenset[str] = frozenset(),
 ) -> dict[str, float | None]:
     """Named indirect holders and named holdings above any walked node (decision: shown, not
-    counted): owner -> largest upper-bound share stated, as of the snapshot."""
+    counted): owner -> largest upper-bound share stated, as of the snapshot. Links the C/P
+    rule drops (`dropped`) are left out."""
     rows = con.execute(
         """
-        SELECT interested_party_id, max(share_max) FROM relationships
+        SELECT rel_id, interested_party_id, share_max FROM relationships
         WHERE list_contains(?, subject_entity_id)
           AND interest_type IN ('named_indirect_holder', 'named_holding')
           AND (filing_date IS NULL OR filing_date <= ?)
           AND (end_date IS NULL OR end_date > ?)
-        GROUP BY 1
         """,
         [nodes, snapshot, snapshot],
     ).fetchall()
-    return {o: s for o, s in rows if o not in nodes}
+    out: dict[str, float | None] = {}
+    for rel_id, owner, share in rows:
+        if rel_id in dropped or owner in nodes:
+            continue
+        shares = [x for x in (out.get(owner), share) if x is not None]
+        out[owner] = max(shares) if shares else None  # largest stated share, as before
+    return out
+
+
+def c_start(c: ControlFrn) -> str:
+    return f"frn:{c.frn}"
+
+
+def share_through(stakes: list, start: str, party: str, entity_types: dict[str, str]) -> float:
+    """Upper bound of the start's ownership that flows through `party`: the party's own owner
+    links are cut, so everything reaching it ends there (at itself or its unknown owner)."""
+    cut = [s for s in stakes if s.owned != party]
+    try:
+        r = analyze_range(cut, start, entity_types)
+    except ClosedOwnershipLoopError:
+        return 0.0
+    return max(r.probabilities.get(k, (0.0, 0.0))[1] for k in (party, unknown_owner(party)))
 
 
 def _rng(lo: float, hi: float) -> str:
@@ -164,7 +213,36 @@ def summarize(
     return lines
 
 
-def run(con: duckdb.DuckDBPyConnection, rows: list[ControlFrn], snapshot: dt.date) -> str:
+def proposed_use(res: dict[str, LicenseeResult], start: str, rule: FilingRule) -> str:
+    """Whether Form 602 proposed (P) filings feed this FRN's results: "licensee" (the
+    licensee has only P filings), "upstream" (only some walked company's), or "no"."""
+    if start in rule.p_only_filers:
+        return "licensee"
+    for r in res.values():
+        if any(PROPOSED_LABEL in n for st in r.graph.stakes for n in st.notes):
+            return "upstream"
+    return "no"
+
+
+def _counts(summary: list[tuple], label: str) -> str:
+    n = len(summary)
+    return (
+        f"{label}: {n} FRNs. Parent reached by the documented equity walk: "
+        f"{sum(r[5] == 'yes' for r in summary)}; named upstream (documented view): "
+        f"{sum(r[6] == 'yes' for r in summary)}; reached in the named-upstream view: "
+        f"{sum(r[7] == 'yes' for r in summary)}; over-allocated (documented / named-upstream): "
+        f"{sum(r[10] == 'yes' for r in summary)} / {sum(r[11] == 'yes' for r in summary)}; "
+        f"proposed (P) filings used: {sum(r[12] != 'no' for r in summary)} "
+        f"({sum(r[12] == 'licensee' for r in summary)} for the licensee itself)."
+    )
+
+
+def run(
+    con: duckdb.DuckDBPyConnection,
+    rows: list[ControlFrn],
+    snapshot: dt.date,
+    controls: dict[str, str] | None = None,
+) -> str:
     out = [
         "# Negative controls",
         "",
@@ -174,25 +252,32 @@ def run(con: duckdb.DuckDBPyConnection, rows: list[ControlFrn], snapshot: dt.dat
         "",
     ]
     summary = []
+    rule = filing_rule(con)
     for c in rows:
         start = f"frn:{c.frn}"
         if not con.execute("SELECT 1 FROM entities WHERE entity_id = ?", [start]).fetchone():
             out += [f"### Control {c.control_id} · FRN {c.frn}", "- not in the database", ""]
             continue
-        res = analyze_entity(con, start, snapshot)
+        res = analyze_entity(con, start, snapshot, rule=rule)  # start == c_start(c)
         ids, upstream = {start}, {}
         for view, r in res.items():
             nodes = sorted(
                 {start} | {s.owner for s in r.graph.stakes} | {a.record for a in r.graph.aliases}
             )
-            upstream[view] = named_upstream(con, nodes, snapshot)
+            upstream[view] = named_upstream(con, nodes, snapshot, rule.dropped)
             ids |= set(r.ownership.probabilities) | set(r.control) | set(upstream[view])
         names = entity_names(con, sorted(ids))
         out += summarize(c, res, names, upstream) + [""]
-        d = res["documented"].ownership
+        d, m = res["documented"].ownership, res["named_upstream"].ownership
         target = _core(c.expected_top_parent)
-        reached = any(target and target in _core(names.get(k, k)) for k in d.probabilities)
-        named = any(target and target in _core(names.get(k, k)) for k in upstream["documented"])
+
+        def hit(keys, target=target, names=names) -> bool:
+            return any(target and target in _core(names.get(k, k)) for k in keys)
+
+        g = res["named_upstream"].graph
+        parents = sorted({st.owner for st in g.stakes if hit([st.owner])})
+        ends = {pid: share_through(g.stakes, c_start(c), pid, g.entity_types) for pid in parents}
+        reached_m = [p for p in parents if ends[p] > 0]
         summary.append(
             (
                 c.control_id,
@@ -200,18 +285,62 @@ def run(con: duckdb.DuckDBPyConnection, rows: list[ControlFrn], snapshot: dt.dat
                 len(res["documented"].graph.stakes),
                 _rng(*d.unknown_share),
                 d.anonymity_set_size[1],
-                "yes" if reached else "no",
-                "yes" if named else "no",
+                "yes" if hit(d.probabilities) else "no",
+                "yes" if hit(upstream["documented"]) else "no",
+                "yes" if reached_m else "no",
+                _rng(*m.unknown_share),
+                max((ends[p] for p in reached_m), default=0.0),
+                "yes" if d.overallocated else "no",
+                "yes" if m.overallocated else "no",
+                proposed_use(res, start, rule),
+                "active" if c.active_licenses > 0 else "inactive",
             )
         )
+    n = len(summary)
+    active = [r for r in summary if r[13] == "active"]
+    inactive = [r for r in summary if r[13] == "inactive"]
+    counts = [
+        f"FRNs run: {n}. Expected parent reached by the documented equity walk: "
+        f"{sum(r[5] == 'yes' for r in summary)}; named upstream (documented view): "
+        f"{sum(r[6] == 'yes' for r in summary)}; reached in the named-upstream view: "
+        f"{sum(r[7] == 'yes' for r in summary)}.",
+        "",
+        "- " + _counts(active, "Active FRNs (active licenses at the snapshot)"),
+        "- " + _counts(inactive, "Inactive FRNs (no active licenses; their records may be old)"),
+        "",
+    ]
+    if controls is not None:
+        run_ids = {c.control_id for c in rows}
+        empty = [f"{cid} ({p})" for cid, p in controls.items() if cid not in run_ids]
+        if empty:
+            counts += [f"Controls with no FRNs run: {', '.join(empty)}.", ""]
     table = [
         "| Control | FRN | Links walked | Unknown share | Max anonymity set "
-        "| Parent reached | Parent named upstream |",
-        "|---|---|---|---|---|---|---|",
+        "| Parent reached | Parent named upstream | Reached (named-upstream view) "
+        "| Unknown (named-upstream view) | Parent's max probability (named-upstream view) "
+        "| Over-allocated (documented) | Over-allocated (named-upstream) "
+        "| Proposed (P) filing used | Activity |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
-    table += ["| " + " | ".join(str(x) for x in row) + " |" for row in summary]
+    table += [
+        "| " + " | ".join(f"{x:.0%}" if isinstance(x, float) else str(x) for x in row) + " |"
+        for row in summary
+    ]
     return "\n".join(
-        out[:4] + ["## Summary (documented view)", "", *table, "", "## Details", "", *out[4:]]
+        out[:4]
+        + ["## Summary", "", *counts]
+        + [
+            "Columns 3–7 are the documented view; the last three the named-upstream view, "
+            "whose named links are modeled (0 up to the stated share). Its parent share is "
+            "the largest upper bound among the walk's endpoints at the parent (the parent, "
+            "its unknown owner or its public shareholders). Over-allocated: some walked "
+            "company's owners sum over 100% at the high end and were scaled down together. "
+            'Proposed (P) filing used: "licensee" if the licensee has only proposed Form 602 '
+            'filings (deal may not have closed), "upstream" if only a walked owner\'s links '
+            "come from one.",
+            "",
+        ]
+        + [*table, "", "## Details", "", *out[4:]]
     )
 
 
@@ -232,7 +361,7 @@ def main(argv: list[str] | None = None) -> None:
     a = p.parse_args(argv)
     con = duckdb.connect(str(a.db), read_only=True)
     rows = load(set(a.include.split(",")))
-    text = run(con, rows, a.snapshot or snapshot_date(con))
+    text = run(con, rows, a.snapshot or snapshot_date(con), control_parents())
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text(text + "\n")
     print(f"wrote {a.out} ({len(rows)} FRNs)")

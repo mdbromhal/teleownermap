@@ -172,6 +172,14 @@ CREATE TABLE IF NOT EXISTS exhibit_files (
     PRIMARY KEY (exhibit_record_id, source_id)
 );
 
+-- Exhibits the user marked as not downloadable (e.g. an attachment the filer later
+-- replaced, which ULS no longer shows), so the download guide stops asking for them.
+CREATE TABLE IF NOT EXISTS exhibit_skips (
+    exhibit_record_id VARCHAR PRIMARY KEY REFERENCES records (record_id),
+    reason            VARCHAR NOT NULL,
+    skipped_at        TIMESTAMP NOT NULL
+);
+
 -- GLEIF staging: the whole golden copy, one row per CSV row, searchable. Only companies
 -- connected to an FCC entity are promoted into the statement tables (docs/decisions.md).
 -- A sole proprietor's street, city and postal code are kept only as keyed hashes.

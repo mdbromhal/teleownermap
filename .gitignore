@@ -10,3 +10,4 @@ __pycache__/
 *.duckdb.wal
 .pytest_cache/
 .ruff_cache/
+p3-p4-files/

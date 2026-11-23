@@ -66,3 +66,51 @@ def test_core_and_load(tmp_path):
     )
     rows = load({"yes"}, tmp_path / "c.csv", tmp_path / "f.csv")
     assert [(r.frn, r.expected_top_parent) for r in rows] == [("0001", "P Inc.")]
+
+
+def test_summary_counts_parent_reached_in_named_upstream_view():
+    con = _db()
+    c = ControlFrn("1", "1", "Lic LLC", "Parent Inc.", "yes", "")
+    text = run(con, [c], SNAP)
+    assert "reached in the named-upstream view: 1." in text
+    # Mid holds 100% directly; Parent up to 100%: at the high end each is scaled to 50%.
+    assert "| 1 | 1 | 1 | 100% | 0 | no | yes | yes | 100% | 50% |" in text
+
+
+def test_parent_with_its_own_owners_still_counts_as_reached():
+    con = _db()
+    con.execute("INSERT INTO entities (entity_id, entity_type) VALUES ('frn:5', 'person')")
+    con.execute(
+        "INSERT INTO relationships (rel_id, interested_party_id, subject_entity_id, "
+        "interest_type, graph, share_min, share_max, basis, assertion_status, record_id) "
+        "VALUES ('top', 'frn:5', 'frn:3', 'shareholding', 'equity', 1.0, 1.0, 'documented', "
+        "'stated', 'r')"
+    )
+    text = run(con, [ControlFrn("1", "1", "Lic LLC", "Parent Inc.", "yes", "")], SNAP)
+    # Parent's share passes on to its owner, but 50% flows through Parent at the high end.
+    assert "| 1 | 1 | 1 | 100% | 0 | no | yes | yes | 50%–100% | 50% |" in text
+
+
+def test_report_marks_overallocation_activity_proposed_and_empty_controls():
+    con = _db()
+    rows = [
+        ControlFrn("1", "1", "Lic LLC", "Parent Inc.", "yes", "", active_licenses=3),
+        ControlFrn("1", "2", "Mid Holdings LLC", "Parent Inc.", "yes", "", active_licenses=0),
+    ]
+    text = run(con, rows, SNAP, controls={"1": "Parent Inc.", "17": "Leap / Cingular (AT&T)"})
+    # FRN 1: documented owners sum to 100%; named-upstream adds Parent up to 100% -> 200%.
+    assert "| 50% | no | yes | no | active |" in text
+    assert "| no | no | no | inactive |" in text
+    assert "- Active FRNs (active licenses at the snapshot): 1 FRNs." in text
+    assert "- Inactive FRNs (no active licenses; their records may be old): 1 FRNs." in text
+    assert "Controls with no FRNs run: 17 (Leap / Cingular (AT&T))." in text
+
+
+def test_load_reads_active_licenses(tmp_path):
+    (tmp_path / "c.csv").write_text("control_id,expected_top_parent\n1,P Inc.\n")
+    (tmp_path / "f.csv").write_text(
+        "control_id,frn,licensee_names,active_licenses,draft_include,verified\n"
+        "1,0001,A,0,yes,\n1,0002,B,4,yes,\n"
+    )
+    rows = load({"yes"}, tmp_path / "c.csv", tmp_path / "f.csv")
+    assert [r.active_licenses for r in rows] == [0, 4]

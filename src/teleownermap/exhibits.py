@@ -12,11 +12,21 @@ their own browser (docs/decisions.md). This module:
 
     python -m teleownermap.exhibits list <file number or FRN>
     python -m teleownermap.exhibits add <file number or FRN> <number from list> <file>
+
+Batch use (many filers at once):
+
+    python -m teleownermap.exhibits plan <FRN> [<FRN> ...]   # every download + file name
+    python -m teleownermap.exhibits walk [FRN csv]            # same, one FRN at a time
+    python -m teleownermap.exhibits import-dir <folder>       # import all saved files
+
+`plan` writes a manifest (data/fcc_exhibits/download_list.csv) mapping each suggested file
+name to its exhibit record, so `import-dir` doesn't depend on list numbering staying stable.
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import re
 import shutil
@@ -59,6 +69,19 @@ class Exhibit:
     ownership_related: bool
     read: bool
     filing_url: str
+    fcc_filename: str | None = None  # the filer's original file name, as shown on ULS
+    skip_reason: str | None = None  # set when the user marked it not downloadable
+
+
+def skip_exhibit(con: duckdb.DuckDBPyConnection, exhibit: Exhibit, reason: str) -> None:
+    con.execute(
+        "INSERT OR REPLACE INTO exhibit_skips VALUES (?, ?, ?)",
+        [exhibit.record_id, reason, datetime.now(UTC)],
+    )
+
+
+def unskip_exhibit(con: duckdb.DuckDBPyConnection, exhibit: Exhibit) -> None:
+    con.execute("DELETE FROM exhibit_skips WHERE exhibit_record_id = ?", [exhibit.record_id])
 
 
 def _date(value: str | None) -> date | None:
@@ -93,23 +116,29 @@ def list_exhibits(con: duckdb.DuckDBPyConnection, file_num_or_frn: str) -> list[
                json_extract_string(t.raw, 'attachment_date'),
                json_extract_string(t.raw, 'attachment_code'),
                json_extract_string(t.raw, 'unique_system_identifier'),
-               EXISTS (SELECT 1 FROM exhibit_files x WHERE x.exhibit_record_id = t.record_id)
+               EXISTS (SELECT 1 FROM exhibit_files x WHERE x.exhibit_record_id = t.record_id),
+               json_extract_string(t.raw, 'attachment_filename'),
+               s.reason
         FROM t LEFT JOIN filers f
           ON f.usi = json_extract_string(t.raw, 'unique_system_identifier')
+        LEFT JOIN exhibit_skips s ON s.exhibit_record_id = t.record_id
         WHERE json_extract_string(t.raw, 'file_num') = ? OR f.frn = ?
         """,
         [file_num_or_frn, file_num_or_frn],
     ).fetchall()
     exhibits = []
-    for record_id, file_num, title, filed, code, usi, read in rows:
+    for record_id, file_num, title, filed, code, usi, read, fname, skip in rows:
         related = code in OWNERSHIP_CODES or bool(OWNERSHIP_WORDS.search(title or ""))
-        exhibits.append((record_id, file_num, title, _date(filed), code, related, read, usi))
-    # Numbers must not change when an exhibit is read, so read status isn't a sort key.
-    exhibits.sort(key=lambda e: (not e[5], e[3] or date.min, e[0]))
-    return [
-        Exhibit(i + 1, rid, fn, title, filed, code, related, read, ULS_FILING.format(usi))
-        for i, (rid, fn, title, filed, code, related, read, usi) in enumerate(exhibits)
-    ]
+        exhibits.append(
+            dict(record_id=record_id, file_num=file_num, title=title, filed=_date(filed),
+                 attachment_code=code, ownership_related=related, read=read,
+                 filing_url=ULS_FILING.format(usi), fcc_filename=fname, skip_reason=skip)
+        )  # fmt: skip
+    # Numbers must not change when an exhibit is read or skipped, so neither is a sort key.
+    exhibits.sort(
+        key=lambda e: (not e["ownership_related"], e["filed"] or date.min, e["record_id"])
+    )
+    return [Exhibit(number=i + 1, **e) for i, e in enumerate(exhibits)]
 
 
 def instructions(exhibit: Exhibit, target: str) -> str:
@@ -167,17 +196,175 @@ def add_exhibit(
     return pages, blank
 
 
+MANIFEST = DEFAULT_DATA_DIR / "fcc_exhibits" / "download_list.csv"
+MANIFEST_COLUMNS = (
+    "save_as", "frn", "file_num", "exhibit", "filed", "title", "fcc_filename", "url",
+    "exhibit_record_id",
+)  # fmt: skip
+
+
+def plan_downloads(
+    con: duckdb.DuckDBPyConnection, frns: list[str], include_all: bool = False
+) -> list[dict[str, str]]:
+    """One row per unread file to download (ownership-related only unless `include_all`),
+    with a simple name to save it as: <FRN>_<exhibit number>.pdf. Exhibits of one filing
+    that name the same file and date (one PDF listed under two codes) share a row; their
+    record IDs are joined with ';' so one import covers all of them."""
+    rows = []
+    for frn in frns:
+        seen: dict[tuple, dict[str, str]] = {}
+        for e in list_exhibits(con, frn):
+            if e.read or e.skip_reason or not (include_all or e.ownership_related):
+                continue
+            key = (e.filing_url, e.fcc_filename, e.filed, e.title)
+            if e.fcc_filename and key in seen:
+                seen[key]["exhibit_record_id"] += f";{e.record_id}"
+                seen[key]["exhibit"] += f";{e.number}"
+                continue
+            row = {
+                "save_as": f"{frn}_{e.number}.pdf", "frn": frn, "file_num": e.file_num,
+                "exhibit": str(e.number), "filed": str(e.filed or ""), "title": e.title or "",
+                "fcc_filename": e.fcc_filename or "", "url": e.filing_url,
+                "exhibit_record_id": e.record_id,
+            }  # fmt: skip
+            seen[key] = row
+            rows.append(row)
+    return rows
+
+
+def write_manifest(rows: list[dict[str, str]], path: Path = MANIFEST) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=MANIFEST_COLUMNS)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def import_dir(
+    con: duckdb.DuckDBPyConnection,
+    folder: Path,
+    manifest: Path = MANIFEST,
+    data_dir: Path = DEFAULT_DATA_DIR,
+) -> list[tuple[str, str]]:
+    """Import every manifest file found in `folder`. Returns (file name, outcome) per row;
+    a missing or bad file is reported, not fatal."""
+    with Path(manifest).open(newline="") as f:
+        rows = list(csv.DictReader(f))
+    results = []
+    for row in rows:
+        path = Path(folder) / row["save_as"]
+        if not path.exists():
+            results.append((row["save_as"], "missing"))
+            continue
+        wanted = row["exhibit_record_id"].split(";")
+        matched = [e for e in list_exhibits(con, row["frn"]) if e.record_id in wanted]
+        if len(matched) != len(wanted):
+            results.append((row["save_as"], "exhibit no longer listed; rerun `plan`"))
+            continue
+        try:
+            for exhibit in matched:
+                pages, blank = add_exhibit(con, exhibit, path, data_dir=data_dir)
+        except ValueError as err:
+            results.append((row["save_as"], f"rejected: {err}"))
+            continue
+        note = f", {blank} without text (likely scanned)" if blank else ""
+        results.append((row["save_as"], f"imported: {pages} pages{note}"))
+    return results
+
+
+RULE = "=" * 72
+
+
+def format_downloads(rows: list[dict[str, str]]) -> str:
+    """Plan rows for one FRN, grouped so each filing URL is shown once with its
+    attachments (and the name to save each as) underneath."""
+    out = []
+    by_url: dict[str, list[dict[str, str]]] = {}
+    for r in rows:
+        by_url.setdefault(r["url"], []).append(r)
+    for url, group in by_url.items():
+        n = len(group)
+        out += [
+            f"  Filing {group[0]['file_num']}  "
+            + ("(1 attachment)" if n == 1 else f"({n} attachments, all on the same page)"),
+            "",
+            "  Open this URL:",
+            f"    {url}",
+            "",
+            '  Click "View All Attachments", then:',
+        ]
+        titles = [r["title"] for r in group]
+        for r in group:
+            same = titles.count(r["title"])
+            nth = sum(t == r["title"] for t in titles[: group.index(r) + 1])
+            dup = f"   <- #{nth} of {same} with this title (top to bottom)" if same > 1 else ""
+            out += ["", f"    Click:    {r['title']}  (filed {r['filed']}){dup}"]
+            if r.get("fcc_filename"):
+                out.append(f"    FCC name: {r['fcc_filename']}")
+            out.append(f"    Save as:  {r['save_as']}")
+        out.append("")
+    return "\n".join(out)
+
+
+def read_frn_csv(path: Path) -> list[dict[str, str]]:
+    """Rows with at least an `frn` column (optional `case`, `name`)."""
+    with Path(path).open(newline="") as f:
+        return [r for r in csv.DictReader(f) if (r.get("frn") or "").strip()]
+
+
+def walk(
+    con: duckdb.DuckDBPyConnection,
+    filers: list[dict[str, str]],
+    manifest: Path = MANIFEST,
+    include_all: bool = False,
+    ask=input,
+) -> None:
+    """Show one FRN's downloads at a time; the user types n for next, q to quit.
+    The manifest for every FRN is written first, so `import-dir` works at any point."""
+    frns = [f["frn"].strip() for f in filers]
+    rows = plan_downloads(con, frns, include_all)
+    if not rows:
+        print("Nothing to download: every exhibit for these FRNs is already imported.")
+        return
+    write_manifest(rows, manifest)
+    todo = [f for f in filers if any(r["frn"] == f["frn"].strip() for r in rows)]
+    print(f"\n{LIVE_LOOKUP_WARNING}")
+    print(f"\n{len(rows)} files to save across {len(todo)} filers. "
+          "Save them all into one folder.")  # fmt: skip
+    for i, filer in enumerate(todo, 1):
+        frn = filer["frn"].strip()
+        label = " - ".join(x for x in (filer.get("case"), filer.get("name")) if x)
+        print(f"\n\n{RULE}\n  FRN {frn}   {label}   [{i} of {len(todo)}]\n{RULE}\n")
+        print(format_downloads([r for r in rows if r["frn"] == frn]))
+        if i == len(todo):
+            break
+        while True:
+            try:
+                answer = ask("  Type n for next FRN, q to quit: ").strip().lower()
+            except EOFError:
+                answer = "q"
+            if answer in ("n", "q"):
+                break
+        if answer == "q":
+            print("\nStopped. Rerun `walk` later; imported exhibits won't show again.")
+            return
+    print(f"\n{RULE}\n  Done. Copy the folder over, then run:\n"
+          "    python -m teleownermap.exhibits import-dir <folder>\n"
+          f"{RULE}")  # fmt: skip
+
+
 def _print_list(exhibits: list[Exhibit], target: str) -> None:
     if not exhibits:
         print("No exhibits listed for that filing or FRN in the newest ownership snapshot.")
         return
-    unread = sum(not e.read for e in exhibits if e.ownership_related)
+    unread = sum(not e.read and not e.skip_reason for e in exhibits if e.ownership_related)
     print(f"{len(exhibits)} exhibits; {unread} ownership-related exhibits not yet read.\n")
     for e in exhibits:
-        mark = "read  " if e.read else "UNREAD"
+        mark = "read   " if e.read else "SKIPPED" if e.skip_reason else "UNREAD "
         flag = " [ownership]" if e.ownership_related else ""
-        print(f"{e.number:3d}. {mark} {e.filed}  {e.title}{flag}  (file {e.file_num})")
-    first = next((e for e in exhibits if not e.read), None)
+        why = f"  - skipped: {e.skip_reason}" if e.skip_reason and not e.read else ""
+        print(f"{e.number:3d}. {mark} {e.filed}  {e.title}{flag}  (file {e.file_num}){why}")
+    first = next((e for e in exhibits if not e.read and not e.skip_reason), None)
     if first:
         print(f"\nTo read exhibit {first.number}:\n{instructions(first, target)}")
 
@@ -192,8 +379,48 @@ def main() -> None:
     add.add_argument("target", help="file number or FRN used with `list`")
     add.add_argument("number", type=int, help="exhibit number from `list`")
     add.add_argument("file", type=Path)
+    plan = sub.add_parser("plan", help="list every download for several FRNs, with file names")
+    plan.add_argument("frns", nargs="+", help="filer FRNs")
+    plan.add_argument("--all", action="store_true", help="include non-ownership exhibits")
+    plan.add_argument("--manifest", type=Path, default=MANIFEST)
+    wk = sub.add_parser("walk", help="show one FRN's downloads at a time from a CSV")
+    wk.add_argument("csv", type=Path, nargs="?", default=Path("ground_truth/exhibit_frns.csv"),
+                    help="CSV with an frn column (optional case, name)")  # fmt: skip
+    wk.add_argument("--all", action="store_true", help="include non-ownership exhibits")
+    wk.add_argument("--manifest", type=Path, default=MANIFEST)
+    imp = sub.add_parser("import-dir", help="import all files saved under `plan` names")
+    imp.add_argument("folder", type=Path)
+    imp.add_argument("--manifest", type=Path, default=MANIFEST)
+    sk = sub.add_parser("skip", help="mark an exhibit as not on the FCC page")
+    sk.add_argument("target", help="file number or FRN used with `list`")
+    sk.add_argument("number", type=int, help="exhibit number from `list`")
+    sk.add_argument("--reason", default="not shown on the FCC filing page")
+    un = sub.add_parser("unskip", help="undo `skip`")
+    un.add_argument("target")
+    un.add_argument("number", type=int)
     args = parser.parse_args()
     con = connect(args.db)
+    if args.command == "plan":
+        rows = plan_downloads(con, args.frns, args.all)
+        if not rows:
+            print("Nothing to download: no unread exhibits for those FRNs.")
+            return
+        write_manifest(rows, args.manifest)
+        print(f"\n{LIVE_LOOKUP_WARNING}")
+        for frn in dict.fromkeys(r["frn"] for r in rows):
+            print(f"\n\n{RULE}\n  FRN {frn}\n{RULE}\n")
+            print(format_downloads([r for r in rows if r["frn"] == frn]))
+        print(f"\n{len(rows)} files. Manifest: {args.manifest}")
+        print("Put them all in one folder, then run: "
+              "python -m teleownermap.exhibits import-dir <folder>")  # fmt: skip
+        return
+    if args.command == "walk":
+        walk(con, read_frn_csv(args.csv), args.manifest, args.all)
+        return
+    if args.command == "import-dir":
+        for name, outcome in import_dir(con, args.folder, args.manifest):
+            print(f"{name}: {outcome}")
+        return
     exhibits = list_exhibits(con, args.target)
     if args.command == "list":
         _print_list(exhibits, args.target)
@@ -201,6 +428,14 @@ def main() -> None:
     exhibit = next((e for e in exhibits if e.number == args.number), None)
     if exhibit is None:
         raise SystemExit(f"no exhibit {args.number} for {args.target}; run `list` first")
+    if args.command == "skip":
+        skip_exhibit(con, exhibit, args.reason)
+        print(f'Skipped "{exhibit.title}" ({exhibit.filed}): {args.reason}.')
+        return
+    if args.command == "unskip":
+        unskip_exhibit(con, exhibit)
+        print(f'"{exhibit.title}" ({exhibit.filed}) is back on the download list.')
+        return
     pages, blank = add_exhibit(con, exhibit, args.file)
     note = f"; {blank} pages have no text layer (likely scanned)" if blank else ""
     print(f'Imported "{exhibit.title}": {pages} pages{note}.')

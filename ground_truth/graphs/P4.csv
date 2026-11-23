@@ -10,3 +10,23 @@ row,owner,owner_type,owned,owned_type,graph,share_min,share_max,status,disclosed
 5a,DISH Network Corp.,company,"Northstar Wireless, LLC",company,control,,,found,no,2015,,J1 pp. 18–19,de facto control via financing (~98% of winning bids); FCC finding (15-104 not opened) upheld in J1
 5b,DISH Network Corp.,company,"SNR Wireless LicenseCo, LLC",company,control,,,found,no,2015,,J1 pp. 18–19,de facto control via financing (~98% of winning bids); FCC finding (15-104 not opened) upheld in J1
 6,DISH Network Corp.,company,"Northstar Wireless, LLC",company,equity,0.97,0.97,stated,yes,2020,,J2 p. 17,all but 3% of common shares
+8a,"SNR Wireless HoldCo, LLC",company,"SNR Wireless LicenseCo, LLC",company,equity,1,1,stated,yes,2021-02-01,,E1 p. 3,sole member
+8b,"SNR Wireless HoldCo, LLC",company,"SNR Wireless LicenseCo, LLC",company,control,,,stated,yes,2021-02-01,,E1 p. 2,sole direct controlling interest holder
+8c,"SNR Wireless Management, LLC",company,"SNR Wireless HoldCo, LLC",company,equity,0.15,0.15,stated,yes,2021-02-01,,E1 p. 3,15 percent controlling interest
+8d,"SNR Wireless Management, LLC",company,"SNR Wireless HoldCo, LLC",company,control,,,stated,yes,2021-02-01,,E1 p. 3,managing member
+8e,American AWS-3 Wireless III L.L.C.,company,"SNR Wireless HoldCo, LLC",company,equity,0.85,0.85,stated,yes,2021-02-01,,E1 p. 3,85% of common and 100% of preferred member interests
+8f,DISH Wireless Holding L.L.C.,company,American AWS-3 Wireless III L.L.C.,company,equity,1,1,stated,yes,2021-02-01,,E1 p. 3,
+8g,DISH Network Corp.,company,DISH Wireless Holding L.L.C.,company,equity,1,1,stated,yes,2021-02-01,,E1 p. 4,
+8h,Atelum LLC,company,"SNR Wireless Management, LLC",company,control,,,stated,yes,2021-02-01,,E1 p. 3,sole manager
+8i,John Muleta,person,Atelum LLC,company,equity,1,1,stated,yes,2021-02-01,,E1 p. 3,sole member and CEO
+8j,John Muleta,person,"SNR Wireless Management, LLC",company,equity,1,1,stated,yes,2021-02-01,,E1 p. 3,100 percent member interest
+9a,"Northstar Spectrum, LLC",company,"Northstar Wireless, LLC",company,equity,1,1,stated,yes,2023-08-11,,E2 p. 1,sole member
+9b,"Northstar Spectrum, LLC",company,"Northstar Wireless, LLC",company,control,,,stated,yes,2023-08-11,,E2 p. 1,sole Manager
+9c,"Northstar Manager, LLC",company,"Northstar Spectrum, LLC",company,equity,0.03,0.03,stated,yes,2023-08-11,,E2 p. 2,3 percent of common member interests
+9d,"Northstar Manager, LLC",company,"Northstar Spectrum, LLC",company,control,,,stated,yes,2023-08-11,,E2 p. 2,sole Manager
+9e,American AWS-3 Wireless II L.L.C.,company,"Northstar Spectrum, LLC",company,equity,0.97,0.97,stated,yes,2023-08-11,,E2 p. 3,97% of common and 100% of preferred member interests
+9f,DISH Wireless Holding L.L.C.,company,American AWS-3 Wireless II L.L.C.,company,equity,1,1,stated,yes,2023-08-11,,E2 p. 3,
+9g,DISH Network Corp.,company,DISH Wireless Holding L.L.C.,company,equity,1,1,stated,yes,2023-08-11,,E2 p. 3,second source for 8g
+9h,"Doyon, Limited",company,"Northstar Manager, LLC",company,equity,0.8737,0.8737,stated,yes,2023-08-11,,E2 p. 2,
+9i,"Doyon, Limited",company,"Northstar Manager, LLC",company,control,,,stated,yes,2023-08-11,,E2 p. 2,sole Manager
+9j,Doyon Foundation,company,"Northstar Manager, LLC",company,equity,0.0187,0.0187,stated,yes,2023-08-11,,E2 p. 3,501(c)(3) organization

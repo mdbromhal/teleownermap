@@ -422,7 +422,14 @@ def _refine_entropy(points, bounds, solve, attr: str) -> tuple[float, float]:
             return 1e6 if v is None else sign * v
 
         for x0 in starts:
-            res = minimize(objective, np.array(x0, dtype=float), bounds=bounds, method="L-BFGS-B")
+            try:
+                res = minimize(
+                    objective, np.array(x0, dtype=float), bounds=bounds, method="L-BFGS-B"
+                )
+            except ValueError:
+                # scipy can step a hair outside a very narrow bound during finite
+                # differencing and refuse; the range-end bounds above still hold.
+                continue
             v = value(res.x)
             if v is not None:
                 best_lo, best_hi = min(best_lo, v), max(best_hi, v)

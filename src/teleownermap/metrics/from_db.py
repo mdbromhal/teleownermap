@@ -1,9 +1,23 @@
 """Run the ownership metrics on the database, with and without unverified matches.
 
-Two views (docs/decisions.md):
+Three views (docs/decisions.md):
 - "documented": documented links, plus matches the user confirmed;
 - "unverified": also each entity's rank-1 candidate with match probability >= 0.9 that the
-  user hasn't rejected, labeled "Possible match, unverified".
+  user hasn't rejected, labeled "Possible match, unverified";
+- "named_upstream": the documented view plus Form 602 named indirect holders and named
+  holdings (F/H records) of every walked company, each counted as an equity link of 0 up to
+  its stated share (unstated: 0-100%), labeled as modeled, and walked further like any
+  owner. The stated shares are upper bounds that FCC's rules inflate (over 50% reported as
+  100%) and repeat per level, so at the high end a company's owners can sum over 100% and
+  are scaled down together (flagged as over-allocated): documented holders' ranges then
+  widen downward. A named party that already has a documented equity link into the same
+  company isn't added again, so a documented share is never widened by its own party.
+
+Form 602 filing types (docs/decisions.md, 2026-11-23): FCC's ownership file holds "C"
+(Current Filing) and "P" (Proposed Filing: ownership after a pending transaction). In every
+view, a filer with any current Form 602 filing is described by its C filings only; its P
+filings' links are left out. A filer with only P filings keeps them, each link labeled
+proposed. C and P are never mixed for one filer.
 
 A match makes two records one node for the view only: the matched record's owner
 statements are pooled with the entity's own, and disagreements become ranges by the usual
@@ -29,9 +43,78 @@ from teleownermap.metrics.ownership import (
     control_without_equity,
 )
 
-View = Literal["documented", "unverified"]
+View = Literal["documented", "unverified", "named_upstream"]
+VIEWS: tuple[View, ...] = ("documented", "unverified", "named_upstream")
 UNVERIFIED_LABEL = "Possible match, unverified"
+NAMED_LABEL = "Modeled: Form 602 named upstream party, 0 up to stated share"
 WALKED = ("equity", "control", "nominee")
+NAMED_TYPES = ("named_indirect_holder", "named_holding")
+PROPOSED_LABEL = "Proposed: from a Form 602 proposed (P) filing; the deal may not have closed"
+
+
+@dataclass(frozen=True)
+class FilingRule:
+    """Which Form 602 links the C/P rule drops or labels, by relationship ID."""
+
+    dropped: frozenset[str] = frozenset()
+    """Links from P filings of filers that also have a C filing."""
+    proposed: frozenset[str] = frozenset()
+    """Links from P filings of filers with no C filing (kept, labeled proposed)."""
+    p_only_filers: frozenset[str] = frozenset()
+    both_filers: frozenset[str] = frozenset()
+
+
+def filing_rule(con: duckdb.DuckDBPyConnection) -> FilingRule:
+    """Apply the C/P rule to the newest ownership snapshot: a link's filing is found through
+    its record's `unique_system_identifier`, and the filing's filer through the O record."""
+    has_owner = con.execute("SELECT count(*) FROM sources WHERE title = 'owner.zip'").fetchone()[0]
+    if not has_owner:
+        return FilingRule()
+    rows = con.execute(
+        """
+        WITH latest AS (
+            SELECT source_id FROM sources WHERE title = 'owner.zip'
+            ORDER BY snapshot_label DESC LIMIT 1
+        ),
+        o AS (
+            SELECT r.record_id, json_extract_string(r.raw, 'unique_system_identifier') AS usi,
+                   json_extract_string(r.raw, 'filing_type') AS ft
+            FROM records r JOIN latest USING (source_id)
+            WHERE json_extract_string(r.raw, 'record_type') = 'O'
+              AND json_extract_string(r.raw, 'form_num') = '602'
+        ),
+        filings AS (
+            SELECT o.usi, o.ft, er.entity_id AS filer
+            FROM o JOIN entity_records er ON er.record_id = o.record_id
+             AND er.entity_id NOT LIKE o.record_id || '/%'
+        ),
+        kinds AS (
+            SELECT filer, bool_or(ft = 'C') AS has_c, bool_or(ft = 'P') AS has_p
+            FROM filings GROUP BY filer
+        ),
+        p_rels AS (
+            SELECT rel.rel_id, f.filer
+            FROM relationships rel
+            JOIN records r ON r.record_id = rel.record_id
+            JOIN filings f
+              ON f.usi = json_extract_string(r.raw, 'unique_system_identifier') AND f.ft = 'P'
+            WHERE list_contains(rel.labels, 'form_602')
+              AND list_contains(rel.labels, 'filing_type:P')
+        )
+        SELECT p.rel_id, p.filer, k.has_c, NULL AS kind FROM p_rels p JOIN kinds k USING (filer)
+        UNION ALL
+        SELECT NULL, filer, has_c, CASE WHEN has_c THEN 'both' ELSE 'p_only' END
+        FROM kinds WHERE has_p
+        """
+    ).fetchall()
+    dropped = {rid for rid, _, has_c, kind in rows if kind is None and has_c}
+    proposed = {rid for rid, _, has_c, kind in rows if kind is None and not has_c}
+    return FilingRule(
+        dropped=frozenset(dropped),
+        proposed=frozenset(proposed),
+        p_only_filers=frozenset(f for _, f, _, kind in rows if kind == "p_only"),
+        both_filers=frozenset(f for _, f, _, kind in rows if kind == "both"),
+    )
 
 
 @dataclass(frozen=True)
@@ -106,8 +189,11 @@ def load_graph(
     snapshot: dt.date,
     view: View = "documented",
     max_nodes: int = 5000,
+    rule: FilingRule | None = None,
 ) -> DbGraph:
-    """Walk ownership, control and nominee links upward from `start` as of `snapshot`."""
+    """Walk ownership, control and nominee links upward from `start` as of `snapshot`,
+    applying the Form 602 C/P rule (`rule`, computed if not given)."""
+    rule = filing_rule(con) if rule is None else rule
     reviews = _reviews(con)
     graph = DbGraph(start, view, snapshot, [], {})
     node_of: dict[str, str] = {}  # record -> node it was pooled into
@@ -142,7 +228,7 @@ def load_graph(
             [records, list(WALKED)],
         ).fetchall()
         for rel_id, owner, subject, kind, lo, hi, s, e, e_prec, status in rows:
-            if not _valid(s, e, e_prec, snapshot):
+            if rel_id in rule.dropped or not _valid(s, e, e_prec, snapshot):
                 continue
             owner = node_of.get(owner, owner)
             if owner == node:
@@ -156,17 +242,58 @@ def load_graph(
                              f"score {a.score:.3f})")  # fmt: skip
             if status != "stated":
                 notes.append(f"{rel_id}: {status}")
+            if rel_id in rule.proposed:
+                notes.append(f"{rel_id}: {PROPOSED_LABEL}")
             graph.stakes.append(Stake(owner, node, lo, hi, graph=kind, rel_ids=(rel_id,),
                                       notes=tuple(notes)))  # fmt: skip
             if owner not in seen:
                 seen.add(owner)
                 queue.append(owner)
+        if view == "named_upstream":
+            for stake in _named_stakes(con, records, node, node_of, snapshot, graph, rule):
+                graph.stakes.append(stake)
+                if stake.owner not in seen:
+                    seen.add(stake.owner)
+                    queue.append(stake.owner)
     for s in graph.stakes:  # owners never walked from (e.g. the max_nodes cut) still get types
         if s.owner not in graph.entity_types:
             row = con.execute("SELECT entity_type FROM entities WHERE entity_id = ?",
                               [s.owner]).fetchone()  # fmt: skip
             graph.entity_types[s.owner] = row[0] if row else "unclassified"
     return graph
+
+
+def _named_stakes(con, records: list[str], node: str, node_of: dict[str, str],
+                  snapshot: dt.date, graph: DbGraph, rule: FilingRule) -> list[Stake]:  # fmt: skip
+    """Named indirect holders and named holdings of this node as modeled equity links."""
+    documented = {s.owner for s in graph.stakes if s.owned == node and s.graph == "equity"}
+    rows = con.execute(
+        """
+        SELECT rel_id, interested_party_id, share_max, filing_date, start_date, end_date,
+               end_precision
+        FROM relationships
+        WHERE list_contains(?, subject_entity_id) AND list_contains(?, interest_type)
+        ORDER BY rel_id
+        """,
+        [records, list(NAMED_TYPES)],
+    ).fetchall()
+    out = []
+    for rel_id, owner, hi, filed, s, e, e_prec in rows:
+        if rel_id in rule.dropped:
+            continue
+        if filed and filed > snapshot:  # not yet named on the snapshot date
+            continue
+        if not _valid(s, e, e_prec, snapshot):
+            continue
+        owner = node_of.get(owner, owner)
+        if owner == node or owner in documented:
+            continue
+        notes = [f"{rel_id}: {NAMED_LABEL}"]
+        if rel_id in rule.proposed:
+            notes.append(f"{rel_id}: {PROPOSED_LABEL}")
+        out.append(Stake(owner, node, 0.0, hi, graph="equity", rel_ids=(rel_id,),
+                         notes=tuple(notes)))  # fmt: skip
+    return out
 
 
 # -- timing evidence for linked pairs ---------------------------------------------------
@@ -227,11 +354,14 @@ def analyze_entity(
     start: str,
     snapshot: dt.date,
     publicly_traded: tuple[str, ...] = (),
+    rule: FilingRule | None = None,
 ) -> dict[View, LicenseeResult]:
-    """Both views side by side, so unverified matches never silently change results."""
+    """All views side by side, so unverified matches and modeled named links never silently
+    change results. Pass `rule` when analyzing many entities, to compute it once."""
+    rule = filing_rule(con) if rule is None else rule
     out: dict[View, LicenseeResult] = {}
-    for view in ("documented", "unverified"):
-        g = load_graph(con, start, snapshot, view)
+    for view in VIEWS:
+        g = load_graph(con, start, snapshot, view, rule=rule)
         out[view] = LicenseeResult(
             graph=g,
             ownership=analyze_range(g.stakes, start, g.entity_types, publicly_traded),

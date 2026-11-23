@@ -108,7 +108,10 @@ This tool presents evidence; it does not draw conclusions. Its method is public,
 - **Only direct Form 602 holders enter the equity math.** Indirect holders are shown as "named upstream parties," with the reported share as an upper bound.
   Why: FCC rules report any stake over 50% (or controlling) as 100% and list each level of one stake separately, so adding them would inflate and double-count.
   Effect: upper layers often come only from exhibits (see section 6).
+  Exception: a separate, labeled third view ("with named upstream parties") counts indirect holders and F/H holdings as modeled links of 0 up to their stated share. The documented view is unchanged.
 - **Other FCC-regulated businesses a filer holds (F/H records) are treated like indirect holders**: shown with an upper-bound share, kept out of the equity math, but used to connect licensees that share owners.
+- **Current filings win over proposed ones.** Form 602 filing type C is a Current Filing and P a Proposed Filing (Main Form, May 2014, p. 1). A filer with any C filing is described by its C filings only; a filer with only P filings keeps them, every link labeled "proposed (deal may not have closed)", and the negative-control report marks them. C and P are never mixed for one filer. Whether each proposed deal closed (transfers file `a_aatc`) is not checked yet. **(open)**
+  Effect (2026-10-25 snapshot): 178 filers have both kinds, so 4,897 links from their P filings are left out; 627 filers have only P filings, so 13,975 links are kept as proposed.
 - **A direct holder's 0.00% is read as unstated (0–100%)**, noted "reported 0.00," because a direct interest of zero is most likely a blank field.
 - **Person vs company comes from which name field the filer used.** FCC's `type_entity` code is kept as written; code "b" is treated as government (checked against one ULS filing). Other codes stay raw labels until checked. **(open)**
 - **Filings typed "P" as well as "C" are included**, labeled with the raw type, since FCC doesn't define these codes.

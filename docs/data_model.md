@@ -155,6 +155,15 @@ Form 602/175 exhibit PDFs the user downloaded from ULS and imported (FCC blocks 
 | pages, pages_without_text | Page count, and pages with no text layer (likely scans; not OCR'd) |
 | imported_at | When the user imported it |
 
+### `exhibit_skips`
+Exhibits the user marked as not downloadable, so the download guide (`exhibits walk`/`plan`) stops asking for them. Typical case: the filer replaced an attachment, and ULS shows only the newer one while the bulk file still lists both. Set with `exhibits skip`, undone with `exhibits unskip`.
+
+| Column | Meaning |
+|---|---|
+| exhibit_record_id | The attachment record (T) being skipped |
+| reason | Why it can't be downloaded |
+| skipped_at | When the user marked it |
+
 ## GLEIF staging
 The whole GLEIF golden copy, one row per CSV row, so any company is searchable. Only companies connected to an FCC entity (a possible match plus its full parent chain) are promoted into `entities`, `relationships` and `attributes`.
 

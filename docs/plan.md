@@ -2,6 +2,8 @@
 
 Deadlines: full paper draft due **Dec 1, 2026**; final paper (plus current tool state) due **Dec 7, 2026 at 17:00**. Quality over speed. Decisions live in `decisions.md`; work done lives in `methodology.md`.
 
+**Current priority (2026-11-30):** the paper draft (Methods, Results, Limitations, AI-use disclosure). NANP import paused and reported as in progress; resumes after the draft.
+
 ## Week 1 — Oct 12–18: Ground truth + data model
 - [x] Ground-truth research draft (AI-assisted) → `ground_truth/cases.md`
 - [x] User verifies every hop against primary documents (P1–P12 done 2026-10-22; UNSUPPORTED rows relabeled as gaps)
@@ -78,10 +80,13 @@ Carried over from week 5:
 
 New:
 - [x] Advisor meeting 2026-11-23: goal pivots slightly to tracing public records to identify ownership structures (telecom space → company space); add the RMD and NANP OCN data first
-- [ ] FIRST: Robocall Mitigation Database. User uploaded the CSV export (now `data/snapshots/rmd/2026-11-23/Robocall_Mitigation_Database.csv`, 11,612 filings, 11,592 FRNs; FRN, other FRNs, DBA and previous DBA names, contact person; no parent/affiliate columns, those are only on each filing's page). First look: 2,030 RMD FRNs (17.5%) are in our database and 1,872 have any recorded owner; 2,194 RMD FRNs are foreign providers. Ingest as a dated snapshot with provenance, hash contact people's details, link by FRN
-- [ ] FIRST: NANP Operating Company Numbers (files in `data/snapshots/nanpa/2026-11-23/`; 205,414 number blocks, 2,948 OCNs, 2,760 names). Import after the RMD: one entity per OCN, number-block table, name matching to FCC/RMD/GLEIF, coverage report (design decided 2026-11-23)
+- [x] FIRST: Robocall Mitigation Database. User uploaded the CSV export (now `data/snapshots/rmd/2026-11-23/Robocall_Mitigation_Database.csv`, 11,612 filings, 11,592 FRNs; FRN, other FRNs, DBA and previous DBA names, contact person; no parent/affiliate columns, those are only on each filing's page). Ingest as a dated snapshot with provenance, hash contact people's details, link by FRN (built and loaded 2026-11-23: `python -m teleownermap.ingest rmd`; coverage in `results/rmd_coverage.md`; pre-import copy kept as `data/teleownermap.pre-rmd.duckdb`)
+  - [ ] User: review `results/rmd_coverage.md`
+  - [ ] Rerun matching so RMD names are included (last matching run 2026-11-06, before the import); do this with the NANP import
+  - [ ] Later: parents/affiliates from each filing's page (user-guided step)
+- [ ] IN PROGRESS (paused for the draft, 2026-11-30): NANP Operating Company Numbers (files in `data/snapshots/nanpa/2026-11-23/`; 205,414 number blocks, 2,948 OCNs, 2,760 names). One entity per OCN, number-block table, name matching to FCC/RMD/GLEIF, coverage report (design decided 2026-11-23); the draft reports it as in progress
 - [ ] Look into the additional datasets the advisor suggested (may change the remaining work):
-  - [ ] FCC Robocall Mitigation Database (RMD)
+  - [x] FCC Robocall Mitigation Database (RMD)
   - [ ] FTC and FCC enforcement actions and press releases
   - [ ] NANP numbering data: Operating Company Numbers (OCNs) (user to confirm the exact source the advisor meant)
   - [ ] Paper: Hamid, Adei & Reaves, "Characterizing the Deployment of the STIR/SHAKEN Telephone Network PKI", IMC '26 (`docs/3777912.3839819.pdf`)
@@ -98,10 +103,10 @@ Evaluation:
 - [x] Decided: negative-control false alarm = parent neither reached nor named upstream, or an outsider above X%
 - [x] Decided 2026-11-23 (two rates, known-parties list, X = 10%, documented view, alarms reviewed): negative-control false-alarm details. (1) Subsidiaries count as outsiders under the current wording (Cellco ends at GTE Corporation 18%, a Verizon subsidiary): (a) judge only the "with named upstream parties" view, if intermediate companies have named links; or (b) list each control's known corporate family in the answer key and count only owners outside it. (2) Which view is judged (suggested: named-upstream view, others reported alongside). (3) X%: suggested 10%, the threshold above which FCC requires Form 602 disclosure
 - [x] Decided: planted-structure design (3 patterns × ~10, "planted:" prefix, found = range above 0)
-- [ ] User: label the owner names that trigger negative-control alarms (`python -m teleownermap.known_parties`)
+- [ ] ~~User: label the owner names that trigger negative-control alarms (`python -m teleownermap.known_parties`)~~ Stopped 2026-11-30 after 3 of 46: each owner needed research the walk didn't give, so the labels wouldn't be the user's decisions. Replaced (after the draft) by: Claude drafts 4–6 plain-language rule questions with examples, user decides the rules, Claude labels each owner by the rules with a checkable citation (unfitting ones left unresolved), user checks the citations; the draft reports alarms unreviewed as an upper bound
 - [ ] Apply known parties and two-rate scoring to the negative-control report; review each alarm
 - [x] Build the planted structures (2026-11-23: `python -m teleownermap.planted`; 30 plants, all as designed; see `results/planted.md`)
-- [ ] Results tables and figures for the paper
+- [x] Results tables for the paper (2026-11-30: `python -m teleownermap.paper_tables` → `results/paper_tables.md` / `.tex`; figures still to do)
 - [x] Build: Form 602 C/P rule (C where present, P-only licensees labeled "proposed" and reported separately) (built 2026-11-23 in `metrics/from_db.py`; negative-control report shows where P filings are used)
 - [ ] If time this week: date-aware C/P rule. Count only Form 602 filings made on or before the snapshot; use the filer's newest C by then, flagged "ownership change proposed after the last current filing" when a later P (by the snapshot) exists (65 filers have a P newer than their newest C); use the newest P (labeled proposed) only when there's no C by then. Keep the rule per filer, plus a conflict flag when a newer C anywhere in the chain names owners that disagree with an older P ("possibly superseded by [filer]'s current filing on [date]") (decided 2026-11-23)
 - [ ] If time this week: stop double counting in the named-upstream view. A Form 602 lists one stake at every level (e.g. NTT DoCoMo and NTT, each ≤16%, for one ~16% stake in AT&T Wireless), and the model counts each level, so Japan's Ministry of Finance shows up to 32% where at most ~6% is possible; count one stake once (decided 2026-11-23)

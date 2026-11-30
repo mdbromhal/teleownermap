@@ -1,0 +1,338 @@
+"""Results tables for the paper, as Markdown (to read) and LaTeX (to `\\input`).
+
+Built from the generated results so the paper matches them exactly: the development cases
+are recomputed from `ground_truth/graphs/` (fast, no database); match accuracy, planted
+structures, negative controls and RMD coverage are read from their reports in `results/`;
+data-scale counts and owner types for the negative-control alarms come from a read-only
+look at the database. Rerun the underlying reports first if their inputs changed.
+
+    python -m teleownermap.paper_tables [--db PATH]
+
+Writes results/paper_tables.md and results/paper_tables.tex (booktabs; wide tables use
+`table*`).
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import re
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import duckdb
+
+from teleownermap import ground_truth as gt
+from teleownermap.known_parties import PARTIES, THRESHOLD, candidates, read_parties
+from teleownermap.negative_controls import CONTROLS, DEFAULT_DB, ROOT
+
+RESULTS = ROOT / "results"
+OUT_MD = RESULTS / "paper_tables.md"
+OUT_TEX = RESULTS / "paper_tables.tex"
+
+
+@dataclass
+class Table:
+    label: str
+    caption: str
+    header: list[str]
+    rows: list[list[str]]
+    notes: list[str] = field(default_factory=list)
+    wide: bool = False
+
+
+# --- Markdown input -------------------------------------------------------------------
+
+
+def md_table(text: str, after: str = "") -> tuple[list[str], list[list[str]]]:
+    """The first Markdown table in `text` after the line starting with `after`."""
+    lines = text.splitlines()
+    i = next((n for n, line in enumerate(lines) if line.startswith(after)), 0) if after else 0
+    while i < len(lines) and not lines[i].startswith("|"):
+        i += 1
+    block = []
+    while i < len(lines) and lines[i].startswith("|"):
+        block.append([c.strip() for c in lines[i].strip().strip("|").split("|")])
+        i += 1
+    if len(block) < 2:
+        raise ValueError(f"no table found after {after!r}")
+    return block[0], block[2:]
+
+
+def _plain(cell: str) -> str:
+    return cell.replace("**", "").replace("`", "")
+
+
+# --- Tables ---------------------------------------------------------------------------
+
+
+def data_scale(con: duckdb.DuckDBPyConnection) -> Table:
+    names = {"fcc_uls_bulk": "FCC ULS bulk files (licenses, Form 602/175 ownership, "
+                             "transfers)",
+             "gleif_golden_copy": "GLEIF golden copy (promoted LEIs and parent chains)",
+             "fcc_rmd": "FCC Robocall Mitigation Database (CSV export)",
+             "fcc_exhibit": "Form 602 exhibits (user-downloaded PDFs, pages)"}  # fmt: skip
+    rows = []
+    for st, snaps, n in con.execute(
+        "SELECT s.source_type, string_agg(DISTINCT s.snapshot_label, ', '), count(*) "
+        "FROM records r JOIN sources s USING (source_id) GROUP BY 1 ORDER BY 3 DESC"
+    ).fetchall():
+        rows.append([names.get(st, st), snaps or "", f"{n:,}"])
+    rows.append(["NANPA Central Office Code assignments (OCNs, number blocks)",
+                 "2026-11-23", "import in progress"])  # fmt: skip
+    ents = dict(con.execute("SELECT entity_type, count(*) FROM entities GROUP BY 1").fetchall())
+    rels = dict(con.execute("SELECT graph, count(*) FROM relationships GROUP BY 1").fetchall())
+    gleif = con.execute("SELECT count(*) FROM gleif_entities").fetchone()[0]
+    links = con.execute("SELECT count(*) FROM match_links").fetchone()[0]
+    lic = con.execute("SELECT count(*) FROM licenses").fetchone()[0]
+    return Table(
+        "tab:data", "Data loaded into the local database (source records per source).",
+        ["Source", "Snapshot", "Records"], rows,
+        [f"Entities: {ents.get('company', 0):,} companies, {ents.get('person', 0):,} "
+         f"people, {ents.get('government', 0):,} governments, "
+         f"{ents.get('unclassified', 0):,} unclassified; {lic:,} licenses. Statements: "
+         f"{rels.get('equity', 0):,} equity links, {rels.get('control', 0):,} control "
+         f"links, {rels.get('none', 0):,} other relationships (contacts, filers, named "
+         f"indirect holders and holdings, transfers). {gleif:,} GLEIF entities staged; "
+         f"{links:,} stored \"possibly same\" match candidates."],
+    )  # fmt: skip
+
+
+def match_accuracy(text: str) -> Table:
+    header, rows = md_table(text)
+    return Table(
+        "tab:match", "Entity-matching accuracy on 206 hand-labeled pairs (one labeler).",
+        ["Run", "Precision, rank-1 at $\\geq$0.9", "Links at threshold",
+         "Same entity among links below", "Est. same pairs below"],
+        [[_plain(c) for c in r] for r in rows],
+        ["Intervals are 95% Wilson intervals; estimates weight each stratum by its share of "
+         "stored links. Recall is relative to the candidates the blocking rules proposed."],
+    )  # fmt: skip
+
+
+def dev_cases(graphs_dir: Path = gt.DEFAULT_DIR) -> Table:
+    rows = []
+    for case in gt.load_cases(graphs_dir):
+        links = gt.load_links(graphs_dir / f"{case.case}.csv")
+        results = gt.analyze_case(case, links)
+        disclosed = {r.start: r for r in results if r.view == "disclosed"}
+        for r in results:
+            o = r.ownership
+            if r.view == "full":
+                added = sorted(set(r.control) - set(disclosed[r.start].control))
+                hidden = "; ".join(added) or "—"
+            else:
+                hidden = ""
+            rows.append([
+                case.case if r.view == "disclosed" else "", r.start if r.view == "disclosed"
+                else "", r.view, gt._pct(o.unknown_share), gt._pct(o.public_share),
+                gt._num(o.entropy_bits), gt._num(o.anonymity_set_size, "d"),
+                gt._num(o.expected_hops), str(len(r.control)), hidden,
+            ])  # fmt: skip
+    return Table(
+        "tab:dev", "Development cases P3–P9: what the filings alone show (disclosed) "
+        "against the verified ground truth (full), at each case's snapshot date.",
+        ["Case", "Licensee", "View", "Unknown", "Public", "Entropy (bits)", "Anon. set",
+         "Exp. hops", "Controllers", "Controllers only in full view"],
+        rows,
+        ["Ranges are lower–upper bounds over all share ranges. Disclosed = links the "
+         "licensee's own filings state; full = all verified links, including alleged and "
+         "found ones. Controllers = parties the control graph reaches."],
+        wide=True,
+    )  # fmt: skip
+
+
+def planted(text: str) -> Table:
+    header, rows = md_table(text, "## Plants found per view")
+    return Table(
+        "tab:planted", "Planted structures: plants found per view (expected count in "
+        "parentheses).",
+        [_plain(h).replace("_", "-") for h in header],
+        [[_plain(c) for c in r] for r in rows],
+        ["30 synthetic structures in a marked copy of the database, each on its own "
+         "synthetic licensee. Found = the hidden owner's probability range is above zero. "
+         "Shares contact details = the listed holder and hidden owner share an address or "
+         "contact hash."],
+        wide=True,
+    )  # fmt: skip
+
+
+def negative_controls(text: str, controls: Path = CONTROLS) -> Table:
+    header, rows = md_table(text, "| Control | FRN")
+    col = {h: i for i, h in enumerate(header)}
+    with controls.open(newline="") as f:
+        parents = {r["control_id"]: r["expected_top_parent"] for r in csv.DictReader(f)}
+    agg: dict[str, Counter] = defaultdict(Counter)
+    for r in rows:
+        a = agg[r[col["Control"]]]
+        a["frns"] += 1
+        a["active"] += r[col["Activity"]] == "active"
+        a["walk"] += r[col["Parent reached"]] == "yes"
+        a["named"] += r[col["Parent named upstream"]] == "yes"
+        a["nu"] += r[col["Reached (named-upstream view)"]] == "yes"
+        a["od"] += r[col["Over-allocated (documented)"]] == "yes"
+        a["on"] += r[col["Over-allocated (named-upstream)"]] == "yes"
+    out, total = [], Counter()
+    for cid in sorted(agg, key=int):
+        a = agg[cid]
+        total += a
+        out.append([cid, parents.get(cid, "?"), f"{a['frns']} ({a['active']})", str(a["walk"]),
+                    str(a["named"]), str(a["nu"]), f"{a['od']} / {a['on']}"])  # fmt: skip
+    t = total
+    out.append(["", "All", f"{t['frns']} ({t['active']})", str(t["walk"]),
+                str(t["named"]), str(t["nu"]), f"{t['od']} / {t['on']}"])  # fmt: skip
+    return Table(
+        "tab:negctl", "Negative controls (legitimate carriers): is the known parent "
+        "recovered? Counts of FRNs.",
+        ["Control", "Expected parent", "FRNs (active)", "Reached, documented walk",
+         "Named upstream", "Reached, named-upstream view", "Over-allocated (doc. / named)"],
+        out,
+        ["Snapshot 2026-10-25; 90 user-verified FRNs. Controls 9 (Altice), 14 (Cogent) and "
+         "17 (Leap/Cingular) have no FRNs run. Reached = the walk ends at the parent; named "
+         "upstream = a Form 602 names the parent as an indirect holder (not counted as "
+         "ownership in the documented view)."],
+        wide=True,
+    )  # fmt: skip
+
+
+def alarms(text: str, con: duckdb.DuckDBPyConnection | None, controls: Path = CONTROLS,
+           parties: Path = PARTIES) -> Table:  # fmt: skip
+    with controls.open(newline="") as f:
+        parents = {r["control_id"]: r["expected_top_parent"] for r in csv.DictReader(f)}
+    cands = candidates(text, parents)
+    types: dict[str, str] = {}
+    if con is not None:
+        ids = sorted({c.owner_id for c in cands})
+        types = dict(con.execute(
+            "SELECT entity_id, entity_type FROM entities "
+            "WHERE list_contains(?::VARCHAR[], entity_id)", [ids]).fetchall())  # fmt: skip
+    n_frns = len(md_table(text, "| Control | FRN")[1])
+    rows = []
+    for view in ("documented", "named-upstream"):
+        seen = [(c, s) for c in cands for s in c.sightings if s.view == view]
+        owners = {(c.control_id, c.owner_id): c for c, _ in seen}
+        kinds = Counter(types.get(c.owner_id, "unknown") for c in owners.values())
+        frns = {s.frn for _, s in seen}
+        rows.append([view, f"{len(frns)} of {n_frns}", str(len(owners)),
+                     str(kinds["person"]), str(kinds["company"]),
+                     str(kinds["government"]),
+                     str(sum(v for k, v in kinds.items()
+                             if k not in ("person", "company", "government")))])  # fmt: skip
+    labeled = [r for r in read_parties(parties) if r.get("role")]
+    roles = Counter(r["role"] for r in labeled)
+    return Table(
+        "tab:alarms", "Negative-control alarms, unreviewed (an upper bound on false "
+        f"alarms): owners outside the expected parent with more than {THRESHOLD:.0f}% of "
+        "an FRN.",
+        ["View", "FRNs with an alarm", "Owners", "People", "Companies", "Governments",
+         "Unclassified"],
+        rows,
+        [f"An owner triggers when the upper end of its share range exceeds "
+         f"{THRESHOLD:.0f}% (FCC's Form 602 disclosure threshold) and its name doesn't "
+         "contain the parent's. The answer key names only each control's top parent, so "
+         "subsidiaries, former names and disclosed major shareholders count here; they "
+         "have not been reviewed. Owner types are as recorded in the data (unclassified: "
+         "the FCC records don't settle the type; these include both companies and people). "
+         f"Of {len(read_parties(parties))} (control, owner) pairs, "
+         f"{len(labeled)} are labeled so far ("
+         + ", ".join(f"{v} {k.replace('_', ' ')}" for k, v in sorted(roles.items()))
+         + ")."],
+    )  # fmt: skip
+
+
+def rmd(text: str) -> Table:
+    header, rows = md_table(text, "## Who we can see owning")
+    return Table(
+        "tab:rmd", "How much ownership the FCC data records for voice providers in the "
+        "Robocall Mitigation Database (snapshot 2026-11-23).",
+        [_plain(h) for h in header], [[_plain(c) for c in r] for r in rows],
+        ["Any recorded owner = an equity or nominee link, or a Form 602 named indirect "
+         "holder or holding; the RMD itself names no owners. Provider types overlap."],
+        wide=True,
+    )  # fmt: skip
+
+
+# --- Output ---------------------------------------------------------------------------
+
+_TEX = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "#": r"\#", "_": r"\_",
+        "$": r"\$", "{": r"\{", "}": r"\}", "~": r"$\sim$", "^": r"\^{}"}  # fmt: skip
+
+
+_NUMERIC = re.compile(r"^[~\d.,%–\s/()]+$|^—$|^\d+ of \d+$|^\d.*\(expected \d+\)$")
+
+
+def tex_escape(s: str) -> str:
+    """Escape LaTeX specials, leaving `$...$` math (as in header cells) alone."""
+    parts = re.split(r"(\$[^$]+\$)", s)
+    out = []
+    for p in parts:
+        if p.startswith("$") and p.endswith("$") and len(p) > 1:
+            out.append(p)
+        else:
+            out.append("".join(_TEX.get(ch, ch) for ch in p).replace("–", "--")
+                       .replace("≥", r"$\geq$").replace("≤", r"$\leq$")
+                       .replace("—", "---"))  # fmt: skip
+    return "".join(out)
+
+
+def to_md(t: Table) -> str:
+    head = [h.replace("$\\geq$", "≥") for h in t.header]
+    lines = [f"## {t.caption}", "", f"`{t.label}`", "", "| " + " | ".join(head) + " |",
+             "|" + "---|" * len(head)]  # fmt: skip
+    lines += ["| " + " | ".join(r) + " |" for r in t.rows]
+    lines += [""] + [f"*{n}*" for n in t.notes] + [""]
+    return "\n".join(lines)
+
+
+def to_tex(t: Table) -> str:
+    env = "table*" if t.wide else "table"
+    cols = "".join("r" if all(_NUMERIC.match(r[i]) for r in t.rows if r[i]) else "l"
+                   for i in range(len(t.header)))  # fmt: skip
+    body = [" & ".join(tex_escape(c) for c in r) + r" \\" for r in t.rows]
+    notes = " ".join(tex_escape(n) for n in t.notes)
+    return "\n".join([
+        f"\\begin{{{env}}}[t]", r"\centering", r"\small",
+        f"\\caption{{{tex_escape(t.caption)}}}", f"\\label{{{t.label}}}",
+        r"\resizebox{\linewidth}{!}{%", f"\\begin{{tabular}}{{{cols}}}", r"\toprule",
+        " & ".join(tex_escape(h) for h in t.header) + r" \\", r"\midrule", *body,
+        r"\bottomrule", r"\end{tabular}}",
+        *([r"\par\smallskip", f"\\parbox{{\\linewidth}}{{\\footnotesize {notes}}}"]
+          if notes else []),
+        f"\\end{{{env}}}", "",
+    ])  # fmt: skip
+
+
+def build(db: Path | None = DEFAULT_DB) -> list[Table]:
+    con = duckdb.connect(str(db), read_only=True) if db and db.exists() else None
+    neg = (RESULTS / "negative_controls.md").read_text()
+    tables = []
+    if con is not None:
+        tables.append(data_scale(con))
+    tables += [
+        match_accuracy((RESULTS / "match_eval.md").read_text()),
+        dev_cases(),
+        planted((RESULTS / "planted.md").read_text()),
+        negative_controls(neg),
+        alarms(neg, con),
+        rmd((RESULTS / "rmd_coverage.md").read_text()),
+    ]
+    return tables
+
+
+def main(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--db", type=Path, default=DEFAULT_DB)
+    args = p.parse_args(argv)
+    tables = build(args.db)
+    OUT_MD.write_text("# Paper tables\n\nGenerated by `python -m teleownermap.paper_tables` "
+                      "from the reports in `results/` and the database. LaTeX versions: "
+                      "`results/paper_tables.tex` (needs `booktabs` and `graphicx`).\n\n"
+                      + "\n".join(to_md(t) for t in tables))  # fmt: skip
+    OUT_TEX.write_text("% Generated by python -m teleownermap.paper_tables; needs booktabs, "
+                       "graphicx.\n\n" + "\n".join(to_tex(t) for t in tables))  # fmt: skip
+    print(f"Wrote {OUT_MD} and {OUT_TEX} ({len(tables)} tables)")
+
+
+if __name__ == "__main__":
+    main()

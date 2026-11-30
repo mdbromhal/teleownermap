@@ -15,8 +15,10 @@ KINDS = {"address": ("address", "hmac_full"), "phone": ("phone", "hmac_full"),
          "email": ("email", "hmac_full")}  # fmt: skip
 
 
-def build(con: duckdb.DuckDBPyConnection) -> dict[str, int]:
-    """Rebuild shared_contacts from the FRN entities' attributes. Returns rows per kind."""
+def build(con: duckdb.DuckDBPyConnection,
+          entity_prefixes: tuple[str, ...] = ("frn:",)) -> dict[str, int]:  # fmt: skip
+    """Rebuild shared_contacts from the FRN entities' attributes. Returns rows per kind.
+    `entity_prefixes` widens the entity set (the planted-structure test adds "planted:")."""
     con.execute("DELETE FROM shared_contacts")
     for kind, (attr, col) in KINDS.items():
         con.execute(
@@ -25,11 +27,12 @@ def build(con: duckdb.DuckDBPyConnection) -> dict[str, int]:
             SELECT ?, {col}, list(DISTINCT entity_id ORDER BY entity_id),
                    count(DISTINCT entity_id), list(DISTINCT record_id ORDER BY record_id)
             FROM attributes
-            WHERE name = ? AND {col} IS NOT NULL AND entity_id LIKE 'frn:%'
+            WHERE name = ? AND {col} IS NOT NULL
+              AND len(list_filter(?, x -> starts_with(entity_id, x))) > 0
             GROUP BY {col}
             HAVING count(DISTINCT entity_id) >= 2
             """,
-            [kind, attr],
+            [kind, attr, list(entity_prefixes)],
         )
     rows = con.execute("SELECT kind, count(*) FROM shared_contacts GROUP BY kind").fetchall()
     return dict(rows)

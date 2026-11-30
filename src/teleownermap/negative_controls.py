@@ -214,13 +214,20 @@ def summarize(
 
 
 def proposed_use(res: dict[str, LicenseeResult], start: str, rule: FilingRule) -> str:
-    """Whether Form 602 proposed (P) filings feed this FRN's results: "licensee" (the
-    licensee has only P filings), "upstream" (only some walked company's), or "no"."""
+    """Where Form 602 proposed (P) filings feed this FRN's results: "licensee" (the licensee
+    has only P filings), "documented" (some walked link in the documented view comes from
+    one), "named-upstream only" (only the named-upstream view's modeled links), or "no"."""
     if start in rule.p_only_filers:
         return "licensee"
-    for r in res.values():
-        if any(PROPOSED_LABEL in n for st in r.graph.stakes for n in st.notes):
-            return "upstream"
+
+    def uses(view: str) -> bool:
+        stakes = res[view].graph.stakes if view in res else []
+        return any(PROPOSED_LABEL in n for st in stakes for n in st.notes)
+
+    if uses("documented"):
+        return "documented"
+    if uses("named_upstream"):
+        return "named-upstream only"
     return "no"
 
 
@@ -233,7 +240,9 @@ def _counts(summary: list[tuple], label: str) -> str:
         f"{sum(r[7] == 'yes' for r in summary)}; over-allocated (documented / named-upstream): "
         f"{sum(r[10] == 'yes' for r in summary)} / {sum(r[11] == 'yes' for r in summary)}; "
         f"proposed (P) filings used: {sum(r[12] != 'no' for r in summary)} "
-        f"({sum(r[12] == 'licensee' for r in summary)} for the licensee itself)."
+        f"({sum(r[12] == 'licensee' for r in summary)} for the licensee itself, "
+        f"{sum(r[12] == 'documented' for r in summary)} in the documented view, "
+        f"{sum(r[12] == 'named-upstream only' for r in summary)} only in the named-upstream view)."
     )
 
 
@@ -336,8 +345,9 @@ def run(
             "its unknown owner or its public shareholders). Over-allocated: some walked "
             "company's owners sum over 100% at the high end and were scaled down together. "
             'Proposed (P) filing used: "licensee" if the licensee has only proposed Form 602 '
-            'filings (deal may not have closed), "upstream" if only a walked owner\'s links '
-            "come from one.",
+            'filings (deal may not have closed); "documented" if a documented-view link comes '
+            'from one; "named-upstream only" if only the named-upstream view\'s modeled links '
+            "do.",
             "",
         ]
         + [*table, "", "## Details", "", *out[4:]]

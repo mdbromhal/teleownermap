@@ -2,6 +2,7 @@
 
     python -m teleownermap.ingest fcc|gleif [--db data/teleownermap.duckdb] [--low-memory]
                                             [--no-download]
+    python -m teleownermap.ingest rmd [--path CSV] [--label YYYY-MM-DD]
 
 Needs about 8 GB of RAM (`--low-memory`: about 4 GB, slower) and about 20 GB of free disk.
 """
@@ -12,7 +13,7 @@ import argparse
 import time
 from pathlib import Path
 
-from teleownermap.ingest import fcc_owner, fcc_uls, gleif
+from teleownermap.ingest import fcc_owner, fcc_uls, gleif, rmd
 from teleownermap.ingest._bulk import BATCH_ROWS, LOW_MEMORY_BATCH_ROWS
 from teleownermap.ingest.download import (
     DEFAULT_DATA_DIR,
@@ -89,15 +90,42 @@ def ingest_gleif(db: Path, data_dir: Path, *, low_memory: bool, download: bool) 
     con.close()
 
 
+def _latest_rmd(data_dir: Path) -> Path:
+    found = sorted((data_dir / "snapshots" / "rmd").glob("*/*.csv"))
+    if not found:
+        raise FileNotFoundError(
+            "no RMD export under data/snapshots/rmd/<date>/; download the "
+            "CSV from the RMD welcome page and put it there"
+        )
+    return found[-1]
+
+
+def ingest_rmd(db: Path, path: Path, label: str | None) -> None:
+    """The RMD export is downloaded by the user; this only loads it. Reloading the same
+    snapshot replaces the earlier load."""
+    con = connect(db)
+    start = time.monotonic()
+    report = rmd.load(con, path, load_or_create_key(), label or path.parent.name)
+    for name, n in report.items():
+        print(f"{name}: {n}")
+    print(f"RMD loaded in {time.monotonic() - start:.0f} s")
+    con.close()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("source", choices=("fcc", "gleif"))
+    parser.add_argument("source", choices=("fcc", "gleif", "rmd"))
+    parser.add_argument("--path", type=Path, help="rmd: the CSV export (default: newest)")
+    parser.add_argument("--label", help="rmd: snapshot date (default: its folder name)")
     parser.add_argument("--db", type=Path, default=DEFAULT_DATA_DIR / "teleownermap.duckdb")
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
     parser.add_argument("--low-memory", action="store_true", help="for 4 GB machines; slower")
     parser.add_argument("--no-download", action="store_true", help="use the newest downloads")
     args = parser.parse_args()
     args.db.parent.mkdir(parents=True, exist_ok=True)
+    if args.source == "rmd":
+        ingest_rmd(args.db, args.path or _latest_rmd(args.data_dir), args.label)
+        return
     run = ingest_fcc if args.source == "fcc" else ingest_gleif
     run(args.db, args.data_dir, low_memory=args.low_memory, download=not args.no_download)
 

@@ -1,7 +1,7 @@
 [project]
 name = "teleownermap"
 version = "0.1.0"
-description = "Map hidden telecom ownership using Tor/mixnet anonymity analysis techniques"
+description = "Trace public records to map telecom providers to the companies that own them"
 readme = "README.md"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE"]

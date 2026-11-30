@@ -114,3 +114,23 @@ def test_load_reads_active_licenses(tmp_path):
     )
     rows = load({"yes"}, tmp_path / "c.csv", tmp_path / "f.csv")
     assert [r.active_licenses for r in rows] == [0, 4]
+
+
+def test_proposed_use_names_the_view():
+    from teleownermap.metrics.from_db import PROPOSED_LABEL, FilingRule
+    from teleownermap.negative_controls import proposed_use
+
+    class G:
+        def __init__(self, notes):
+            self.stakes = [type("S", (), {"notes": notes})()]
+
+    class R:
+        def __init__(self, notes):
+            self.graph = G(notes)
+
+    named = {"documented": R(()), "named_upstream": R((f"x: {PROPOSED_LABEL}",))}
+    assert proposed_use(named, "frn:1", FilingRule()) == "named-upstream only"
+    doc = {"documented": R((f"x: {PROPOSED_LABEL}",)), "named_upstream": R(())}
+    assert proposed_use(doc, "frn:1", FilingRule()) == "documented"
+    assert proposed_use(doc, "frn:1", FilingRule(p_only_filers=frozenset({"frn:1"}))) == "licensee"
+    assert proposed_use({"documented": R(())}, "frn:1", FilingRule()) == "no"

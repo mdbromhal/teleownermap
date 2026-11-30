@@ -1,2 +1,2 @@
-# Teleownermap: Mapping Telecom Ownership Using Tor Anonymity Analysis Techniques
+# Teleownermap: Mapping Telecom Providers to the Companies That Own Them
 test

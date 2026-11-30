@@ -247,6 +247,15 @@ Reproducibility record for every metrics run.
 | parameters | e.g. range mode (both ends / midpoint), comparison group, match inclusion setting |
 | created_at | Timestamp |
 
+### `planted_marker` (test copy only)
+Exists only in the planted-structure test copy (`data/planted/teleownermap_planted.duckdb`), never in the main database or `schema.py`. `teleownermap.planted` refuses to plant into a database without a row here, and never into the main database path. Planted rows in the other tables all have IDs starting `planted:` and source `planted:source` (`source_type` `planted_test`).
+
+| Column | Meaning |
+|---|---|
+| copy_of | Path of the database the copy was made from |
+| created_at | When the copy was made |
+| note | "TEST COPY: contains planted structures" |
+
 ## How metrics use this
 - **Owner probabilities:** absorbing Markov chain over `relationships`, with share × edge confidence, plus an `unknown_owner` endpoint for unaccounted shares ("public shareholders" for publicly traded companies). The unconfident part of an inferred link also flows to `unknown_owner`. Documented-only links at full confidence reduce it to plain equity multiplication.
 - **Nominees:** a person with a `nominee` link doesn't end the ownership walk; their holding passes on to the party they act for (share × confidence), and any remainder stays with the nominee as a possible real owner. Control through a proxy likewise reaches the hidden party.

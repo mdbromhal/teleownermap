@@ -77,6 +77,9 @@ Carried over from week 5:
 - [ ] Revisit: cross-source entity-type conflicts (first source loaded currently wins) and which GLEIF columns staging keeps
 
 New:
+- [x] Advisor meeting 2026-11-23: goal pivots slightly to tracing public records to identify ownership structures (telecom space → company space); add the RMD and NANP OCN data first
+- [ ] FIRST: Robocall Mitigation Database. User uploaded the CSV export (now `data/snapshots/rmd/2026-11-23/Robocall_Mitigation_Database.csv`, 11,612 filings, 11,592 FRNs; FRN, other FRNs, DBA and previous DBA names, contact person; no parent/affiliate columns, those are only on each filing's page). First look: 2,030 RMD FRNs (17.5%) are in our database and 1,872 have any recorded owner; 2,194 RMD FRNs are foreign providers. Ingest as a dated snapshot with provenance, hash contact people's details, link by FRN
+- [ ] FIRST: NANP Operating Company Numbers (files in `data/snapshots/nanpa/2026-11-23/`; 205,414 number blocks, 2,948 OCNs, 2,760 names). Import after the RMD: one entity per OCN, number-block table, name matching to FCC/RMD/GLEIF, coverage report (design decided 2026-11-23)
 - [ ] Look into the additional datasets the advisor suggested (may change the remaining work):
   - [ ] FCC Robocall Mitigation Database (RMD)
   - [ ] FTC and FCC enforcement actions and press releases
@@ -85,7 +88,7 @@ New:
 
 Evaluation:
 - [ ] Case-study reconstruction (owner-revealing documents hidden), held-out cases last
-- [ ] Planted structures in a separate, clearly marked data copy
+- [x] Planted structures in a separate, clearly marked data copy (`data/planted/`, built and reviewed 2026-11-23; nominee planting still under discussion)
 - [ ] Negative controls (large + small legitimate carriers): FRN table verified by user 2026-11-23 (90 included) and report built (`python -m teleownermap.negative_controls`); waiting on the decisions below
 - [x] User: verify `ground_truth/negative_control_frns.csv` (65 rows marked "check"; done 2026-11-23 with `python -m teleownermap.frn_check`: 64 yes, 1 no)
 - [x] Decided: count Form 602 named upstream parties in a third view (2026-11-19)
@@ -93,10 +96,16 @@ Evaluation:
 - [x] Decided 2026-11-23 (option B): how to treat Form 602 "P" filings next to "C" filings. 805 P vs 15,122 C filings; 178 licensees have both (P is the newer one in 64), 627 have only P; Cellco's P filing has a "Proposed ownership" exhibit, and P filings fall near transfer/assignment applications 2.5× as often (16% vs 6.5%). Options: (A) user checks FCC's ULS ownership-file data definitions or Form 602 instructions for the codes first; (B) interim: where a licensee has both, use C and set P aside, labeled an assumption; (C) keep both and flag the 178 licensees and any over-allocation. A and C can run together.
 - [x] User: look up what Form 602 filing_type C and P mean in FCC documentation (C = Current Filing, P = Proposed Filing; FCC Form 602 Main Form, May 2014, p. 1; 2026-11-23)
 - [x] Decided: negative-control false alarm = parent neither reached nor named upstream, or an outsider above X%
-- [ ] Decide: negative-control false-alarm details, before the final run. (1) Subsidiaries count as outsiders under the current wording (Cellco ends at GTE Corporation 18%, a Verizon subsidiary): (a) judge only the "with named upstream parties" view, if intermediate companies have named links; or (b) list each control's known corporate family in the answer key and count only owners outside it. (2) Which view is judged (suggested: named-upstream view, others reported alongside). (3) X%: suggested 10%, the threshold above which FCC requires Form 602 disclosure
+- [x] Decided 2026-11-23 (two rates, known-parties list, X = 10%, documented view, alarms reviewed): negative-control false-alarm details. (1) Subsidiaries count as outsiders under the current wording (Cellco ends at GTE Corporation 18%, a Verizon subsidiary): (a) judge only the "with named upstream parties" view, if intermediate companies have named links; or (b) list each control's known corporate family in the answer key and count only owners outside it. (2) Which view is judged (suggested: named-upstream view, others reported alongside). (3) X%: suggested 10%, the threshold above which FCC requires Form 602 disclosure
 - [x] Decided: planted-structure design (3 patterns × ~10, "planted:" prefix, found = range above 0)
-- [ ] Build the planted structures
+- [ ] User: label the owner names that trigger negative-control alarms (`python -m teleownermap.known_parties`)
+- [ ] Apply known parties and two-rate scoring to the negative-control report; review each alarm
+- [x] Build the planted structures (2026-11-23: `python -m teleownermap.planted`; 30 plants, all as designed; see `results/planted.md`)
 - [ ] Results tables and figures for the paper
+- [x] Build: Form 602 C/P rule (C where present, P-only licensees labeled "proposed" and reported separately) (built 2026-11-23 in `metrics/from_db.py`; negative-control report shows where P filings are used)
+- [ ] If time this week: date-aware C/P rule. Count only Form 602 filings made on or before the snapshot; use the filer's newest C by then, flagged "ownership change proposed after the last current filing" when a later P (by the snapshot) exists (65 filers have a P newer than their newest C); use the newest P (labeled proposed) only when there's no C by then. Keep the rule per filer, plus a conflict flag when a newer C anywhere in the chain names owners that disagree with an older P ("possibly superseded by [filer]'s current filing on [date]") (decided 2026-11-23)
+- [ ] If time this week: stop double counting in the named-upstream view. A Form 602 lists one stake at every level (e.g. NTT DoCoMo and NTT, each ≤16%, for one ~16% stake in AT&T Wireless), and the model counts each level, so Japan's Ministry of Finance shows up to 32% where at most ~6% is possible; count one stake once (decided 2026-11-23)
+- [x] Re-plant the nominee pattern as 5 stated / 3 clue-only / 2 fully secret and rerun `planted run` (decided 2026-11-23; done 2026-11-23, all as designed)
 
 ## Weeks 7–8 — Nov 25 (overflow Nov 27–28 if needed): Deliverables + paper (Nov 26 off, Thanksgiving; Nov 27–28 off too if everything is done)
 User-friendly deliverables (web app may slip past the deadline):
@@ -118,14 +127,11 @@ Paper:
 - [ ] Revise paper; fix slide/paper inconsistencies ($113M vs $133M, "Afron", "O'Conner", "et. al.", Feamster attribution)
 - [ ] Submit final paper (Dec 7, 17:00)
 
-- [ ] Revisit: build the named-upstream view on the unverified-matches view instead of the documented view (decision 2026-11-23)
-
-- [ ] Build: Form 602 C/P rule (C where present, P-only licensees labeled "proposed" and reported separately)
-
 ## Stretch / after deadline
+- [ ] Revisit: build the named-upstream view on the unverified-matches view instead of the documented view (decision 2026-11-23)
 - [ ] Revisit: FRN sharing. Filings that list directors and subsidiaries under the filer's own FRN fold them into one entity (Doyon, Limited's FRN, pair 148). Treat such parties as separate entities with "listed under FRN X" as evidence, rebuild, rerun matching and re-label the affected person pairs
 - [ ] Audit-trail export of user match confirmations
-- [ ] Check each Form 602 "P" (proposed) filing against completed transfers in `a_aatc`, treating it as current once the deal closed (option C of the 2026-11-23 C/P decision)
+- [ ] Full C/P date fix: check each Form 602 "P" (proposed) filing against completed transfers in `a_aatc` (treat it as current once the deal closed, drop it if it never did), and apply filing-date filtering to the documented walk too, so every view uses only filings made by the snapshot (option C of the 2026-11-23 C/P decision; then rerun and re-check all results)
 - [ ] Change-over-time analysis: metrics across a case's history (e.g. P7 before/after 2007, P9's 2008 CITIC transfer) instead of one snapshot date
 - [ ] OpenCorporates, state registries, ICIJ, national registries
 - [ ] Red-flag overlay, "most suspicious" ranking, BODS export, possible GitHub Pages site

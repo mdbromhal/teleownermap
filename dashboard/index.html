@@ -146,22 +146,6 @@ figure.fig img { width: 100%; height: auto; display: block; }
 figure.fig figcaption { padding: 8px 10px; font-size: .85rem; border-top: 1px solid var(--line); }
 figure.fig figcaption .meta { color: var(--muted); font-size: .78rem; }
 
-/* tor analogy */
-.analogy svg { width: 100%; height: auto; display: block; max-width: 900px; margin: 0 auto; }
-.tor-analogy text { fill: var(--ink); font-size: 14px; text-anchor: middle; }
-.tor-analogy .ta-rowlabel { text-anchor: start; font-weight: 650; fill: var(--muted); font-size: 13px; }
-.tor-analogy .ta-sub { font-size: 11.5px; fill: var(--muted); }
-.tor-analogy .ta-node rect { fill: var(--surface-2); stroke: var(--line); stroke-width: 1.5; }
-.tor-analogy .ta-hidden rect { fill: var(--hidden-soft); stroke: var(--hidden); stroke-dasharray: 5 4; }
-.tor-analogy .ta-visible rect { fill: var(--accent-soft); stroke: var(--accent); }
-.tor-analogy .ta-dest rect { fill: none; stroke-dasharray: 2 3; }
-.tor-analogy .ta-flow { stroke: var(--muted); stroke-width: 1.5; fill: none; }
-.tor-analogy .ta-arrowhead { fill: var(--muted); }
-.tor-analogy .ta-map { stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 3 4; fill: none; }
-.tor-analogy .ta-trace { stroke: var(--accent); stroke-width: 2; fill: none; }
-.tor-analogy .ta-start { text-anchor: start; }
-.tor-analogy .ta-trace-head { fill: var(--accent); }
-.tor-analogy .ta-trace-label { fill: var(--accent); font-weight: 600; font-size: 13.5px; }
 
 /* markdown blocks */
 .md { overflow-wrap: anywhere; }
@@ -183,7 +167,7 @@ body.present { font-size: 18px; }
 html.present-html { scroll-snap-type: y proximity; }
 body.present main.wrap { max-width: 1280px; }
 body.present main > section { min-height: calc(100vh - 32px); scroll-snap-align: start; display: flex; flex-direction: column; justify-content: center; }
-body.present #pitch { order: 1; } body.present #analogy { order: 2; }
+body.present #pitch { order: 1; }
 body.present #figures { order: 3; } body.present #progress { order: 4; }
 body.present #pitch .md { font-size: 1.15em; max-width: 46em; }
 body.present h2 { font-size: 1.5rem; }
@@ -203,7 +187,7 @@ body.present .stat .v { font-size: 2.6rem; }
   <div class="wrap">
     <div>
       <h1>teleownermap</h1>
-      <div class="sub">Mapping telecom ownership with Tor anonymity analysis · project dashboard</div>
+      <div class="sub">Mapping telecom providers to the companies that own them · project dashboard</div>
     </div>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <span class="status" id="status">Loading…</span>
@@ -215,11 +199,6 @@ body.present .stat .v { font-size: 2.6rem; }
 
 <main class="wrap">
   <section class="card present-only" id="pitch"><div class="md" id="pitchBody"></div></section>
-
-  <section class="card present-only analogy" id="analogy">
-    <h2>The idea: ownership as an anonymity network</h2>
-    <div id="analogyBody"></div>
-  </section>
 
   <section class="card" id="progress">
     <h2>Progress</h2>
@@ -287,7 +266,6 @@ const RECENT_N = 8;
 const FILES = {
   plan: "docs/plan.md", decisions: "docs/decisions.md", methodology: "docs/methodology.md",
   overview: "docs/overview.md", cases: "ground_truth/cases.md", dev: "results/dev_cases.md",
-  tor: "dashboard/tor_analogy.svg",
 };
 const MONTHS = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
 const DAY = 86400000;
@@ -611,7 +589,6 @@ async function refresh() {
     renderFigures(meta);
     renderCases(t.cases && parseCases(t.cases), t.dev);
     $("pitchBody").innerHTML = t.overview ? block(t.overview) : '<p class="empty">Write a short pitch in <code>docs/overview.md</code>.</p>';
-    $("analogyBody").innerHTML = t.tor || "";
   }
   renderProgress(lastPlan, now);  // time-dependent; cheap to redraw each tick
   $("status").textContent = "Live from repo files · checked " + now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });

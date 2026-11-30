@@ -14,7 +14,7 @@ Items marked **(verify)** are my understanding, not yet checked against a source
   company appears under several names after mergers ("AT&T Services, Inc.", "ATT", "ATT SHAKEN
   E-E" for SPC 4036), one SPC was reused by unrelated companies over time (SPC 1001), and
   some SPCs are shared by several companies. That's the entity-resolution and corporate-family
-  question this project's tool answers for FCC licensees.
+  question this prohttps://github.com/ncstate-ece/aros-foram-microscope/issues/17ject's tool answers for FCC licensees.
 - **Finding 3 uses the RMD:** 10,798 registered providers, including 2,109 foreign ones from 157
   countries (as of Apr 12, 2026).
 - Findings 26–27 and the discussion: identifying abusive callers and the responsible providers is
@@ -28,9 +28,9 @@ Items marked **(verify)** are my understanding, not yet checked against a source
 
 | Dataset | What it adds | Link to our data | Effort before Dec 1 |
 |---|---|---|---|
-| Robocall Mitigation Database (RMD) | Every voice provider (incl. VoIP, foreign), far beyond our wireless licensees | FRN, if RMD records carry one **(verify)**; also company names | Pilot ~1–1.5 days |
+| Robocall Mitigation Database (RMD) | Every voice provider (incl. VoIP, foreign), far beyond our wireless licensees; filers must list principals, affiliates, subsidiaries and parent companies | FRN (filers need one; checked); whether the parent/affiliate lists are in the CSV export or only in uploaded plans is unconfirmed | Pilot ~1–1.5 days |
 | FCC/FTC enforcement actions and press releases | Named bad actors: RMD removal orders, cease-and-desist letters, fines | Company names, sometimes FRNs; new case studies / positive controls | Each new case is ~half a day of answer-key work |
-| NANP Operating Company Numbers (OCNs) | Stable company IDs for numbering; SPCs are often OCNs **(verify)** | OCN → company name → FRN (via RMD or names) | Depends on source: NANPA's public code-assignment files are free **(verify)**; the LERG (iconectiv) is paid |
+| NANP Operating Company Numbers (OCNs) | Stable company IDs for numbering; whether SPCs equal OCNs is unconfirmed **(verify)** | OCN → company name → FRN (by name only; no FRN in NANPA files) | NANPA's Central Office Code Assignment Records (NPA-NXX, OCN, company name) are free and updated daily (checked); the LERG (iconectiv) is paid |
 | The S/S paper's provider/SPC list | The providers actually carrying robocalls | SPC → org name (certificates) → FRN → ownership | Needs the lab's provider list; ~2–3 days |
 
 The chain that ties them together: **honeypot call → SPC (certificate) → OCN / company name → FRN
@@ -59,10 +59,23 @@ results tables and figures, Methods/Results writing.
    datasets to validate the current analysis? (Decides option 2 vs. 3.)
 2. Which OCN source did you mean: NANPA's public code-assignment data, the LERG, or something
    else? Do we have LERG access through the lab?
-3. Does the RMD record the filer's FRN and its parent/affiliate companies **(verify)**? Is there a
-   bulk export, or only per-filer pages?
+3. The RMD has a CSV export of all filings and every filer has an FRN (checked). Are the
+   principals/affiliates/parent companies in that export, or only in the uploaded plans?
 4. Could this project use the lab's provider/SPC list from the honeypots (names and SPCs only, no
    call data)? Is that covered by the data agreements?
 5. Timing: should any of this be in the Dec 1 draft, or is the Dec 7 final / future work fine?
 6. Enforcement actions: any specific cases (e.g. providers removed from the RMD that came back
    under a new name) that would make good case studies?
+
+## Checked 2026-11-23 (web search)
+
+- RMD: CSV download of all filings from the RMD welcome page; filers need a CORES FRN; filings must
+  name principals, affiliates, subsidiaries and parent companies
+  (https://www.fcc.gov/files/rmd-instructions). FCC proposals in 2026 would expand ownership
+  disclosures (proposed, not final).
+- Enforcement: Enforcement Bureau removal orders list removed providers in appendices (e.g. 185
+  traceback-linked providers, then 1,200+ in Aug 2025, mostly for deficient filings; removed
+  providers can't refile without Bureau consent). Robocall cease-and-desist letters are listed at
+  https://www.fcc.gov/robocall-facilitators-must-cease-and-desist (index seen through Apr 2024).
+- OCNs: NANPA Central Office Code Assignment Records, free, daily
+  (https://nanpa.com/reports/co-code-reports/cocodes_assign).

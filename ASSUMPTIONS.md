@@ -197,6 +197,17 @@ This tool presents evidence; it does not draw conclusions. Its method is public,
   Why: a match makes two records one node, which would hide a parent → subsidiary hop.
   Effect: related companies appear as "shares contact details" evidence instead of as matches.
 
+## 5b. Planted-structure test
+
+- **Plants sit on their own synthetic licensees** in a marked copy of the database, not above real licensees.
+  Why: each plant's expected outcome is then known exactly, and plants can't change real results or each other.
+  Effect: the test checks that the walk, the nominee rule, the named-upstream view and match handling work as designed; it doesn't measure how often real data hides owners this way.
+- **A hidden owner counts as found when its share, or the share of its own "unknown owner" or "public shareholders" endpoint, is above zero** in a view.
+  Why: a company with no recorded owners passes its share on to its unknown owner, so the walk reaching it is what matters.
+- **Expected outcomes are fixed by design, before running:** documented shell chains and stated nominees in every view; named-only gaps only in the named-upstream view; foreign parents behind an unverified match only in the unverified view, behind a confirmed match in every view, and behind a below-threshold match in none.
+- **Nominee plants come in three kinds:** 5 stated ("alleged") nominee links, expected found as owner in every view; 3 with no statement where the listed holder and the hidden owner share an address or a contact person's email (hashed exactly as real records, with the installation key), expected not found as owner but reported as "shares contact details" evidence; 2 fully secret, expected missed with no evidence.
+  Why: shared contact details are evidence of a relationship, never of ownership, so the tool should surface the clue without inventing an owner; the secret ones show the limit.
+
 ## 6. Known limitations
 
 - **FCC's bulk ownership file (`owner.zip`) has only each filer's current filing.** Past Form 602 ownership reports aren't available from it.

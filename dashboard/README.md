@@ -33,4 +33,3 @@ Then open http://localhost:8765. Press **P** (or the Present button) for the adv
 | Diagrams | `results/figures/*.svg` (PNG if no SVG) | regenerate with `python scripts/make_figures.py`; tagged "possibly stale" when `schema.py`, `architecture.md` or `make_figures.py` changed after the figure was made |
 | Ground truth | `ground_truth/cases.md` "Summary table" + "Evaluation split" line, and `results/dev_cases.md` | |
 | Present mode pitch | `docs/overview.md` | |
-| Tor analogy | `dashboard/tor_analogy.svg` | hand-edited; colors come from the page's `ta-*` CSS classes |

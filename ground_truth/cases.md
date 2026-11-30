@@ -18,7 +18,7 @@ Compiled 2026-10-11 with AI assistance (Claude). Every hop has an unchecked `[ ]
 
 ## Summary table
 
-| ID | Case | Jurisdiction | Years | Exit node (licensee) | Entry node (ultimate owner / controller) | Hops quoted / UNSUPPORTED | In FCC/GLEIF data? | Held-out suitability |
+| ID | Case | Jurisdiction | Years | Licensee | Ultimate owner / controller | Hops quoted / UNSUPPORTED | In FCC/GLEIF data? | Held-out suitability |
 |---|---|---|---|---|---|---|---|---|
 | P1 | Advantage Spectrum, L.P. (Auction 97) — U.S. ex rel. O'Connor v. U.S. Cellular | US | 2014–2025 | Advantage Spectrum, L.P. | U.S. Cellular → TDS (90% LP; alleged de facto control) | 9 / 0 | Yes: ULS Form 175/601/602, SEC | **Strong** |
 | P2 | Carroll / Barat / King Street Wireless (Auctions 58, 66, 73) — O'Connor v. U.S. Cellular (20-cv-2071) | US | 2004–2019 | Carroll Wireless L.P., Barat Wireless L.P., King Street Wireless L.P. | U.S. Cellular → TDS (LP; alleged control) | 7 / 1 | Yes: ULS, SEC | **Strong** (shares principals with P1, so hold out jointly) |
@@ -49,13 +49,13 @@ Compiled 2026-10-11 with AI assistance (Claude). Every hop has an unchecked `[ ]
   - 2016: licenses granted in July 2016.
   - 2025: the FCC approved transfer of control from Vail to U.S. Cellular (DA 25-604, July 2025, per secondary search; not opened).
   - Status: the case is pending. The motions to dismiss were denied on Aug. 7, 2026.
-- **Exit node:** Advantage Spectrum, L.P. (124 AWS-3 licenses).
-- **Relays:**
+- **Licensee:** Advantage Spectrum, L.P. (124 AWS-3 licenses).
+- **Intermediate companies:**
   - Frequency Advantage, L.P. (general partner, 10%)
   - Sunshine Spectrum, Inc. (51% of Frequency)
   - Nonesuch, Inc. (49% of Frequency)
   - USCC Wireless Investment, Inc. (limited partner, 90%)
-- **Entry nodes:**
+- **Ultimate owners / controllers:**
   - Disclosed: William Vail.
   - Equity / alleged controller: United States Cellular Corp. → Telephone and Data Systems, Inc.
   - Alleged proxy: Allison Cryor DiNardo.
@@ -102,9 +102,9 @@ Compiled 2026-10-11 with AI assistance (Claude). Every hop has an unchecked `[ ]
   - Auctions: Auction 58 (2004), Auction 66 (2006), Auction 73 (2007/08).
   - Transfers of control to U.S. Cellular: Barat in Sept. 2012, Carroll in Dec. 2012.
   - Mergers into U.S. Cellular entities: 2018–2019.
-- **Exit nodes:** Carroll Wireless, L.P.; Barat Wireless, L.P.; King Street Wireless, L.P. (152 700-MHz licenses).
-- **Relays:** Carroll PCS, Inc.; Barat Wireless, Inc.; King Street Wireless, Inc. (the GPs); USCC Wireless Investment, Inc. (the LP).
-- **Entry nodes:**
+- **Licensees:** Carroll Wireless, L.P.; Barat Wireless, L.P.; King Street Wireless, L.P. (152 700-MHz licenses).
+- **Intermediate companies:** Carroll PCS, Inc.; Barat Wireless, Inc.; King Street Wireless, Inc. (the GPs); USCC Wireless Investment, Inc. (the LP).
+- **Ultimate owners / controllers:**
   - Disclosed GP owner: Allison Cryor DiNardo.
   - LP / alleged controller: U.S. Cellular → TDS.
 - **Outcome:** **dismissed on Mar. 22, 2023** under the public-disclosure bar. Allegations were never adjudicated, and the FCC granted King Street's credits after an inquiry (D3 p. 6).
@@ -142,7 +142,7 @@ Compiled 2026-10-11 with AI assistance (Claude). Every hop has an unchecked `[ ]
   - King Street paid "$300.4 million for its $400.6 million bid"
 - **Raw-data pointer:** "FCC ULS File No. 0003379814" (King Street's response to the Bureau inquiry, D3 p. 6).
 - **Data the tool needs:** FCC ULS (Form 175/601/602 for Auctions 58/66/73, plus the 2012 transfer-of-control applications) and SEC Exhibit 21. GLEIF is unlikely to cover the LPs.
-- **Suitability:** **Strong for structure.** The repeated DiNardo-owned GP + USCCWI LP pattern across four DEs (with P1) is exactly a "relay reuse" signature. Hold out P1 and P2 together, or the tool learns the pattern from one and applies it to the other.
+- **Suitability:** **Strong for structure.** The repeated DiNardo-owned GP + USCCWI LP pattern across four DEs (with P1) is exactly a "shell reuse" signature. Hold out P1 and P2 together, or the tool learns the pattern from one and applies it to the other.
 - **Weaknesses:**
   - The control claim was never adjudicated; the case was dismissed on public-disclosure grounds.
   - The LP percentages are not in this opinion.
@@ -154,9 +154,9 @@ Compiled 2026-10-11 with AI assistance (Claude). Every hop has an unchecked `[ ]
   - Short-form filed June 9, 2005.
   - Hearing designated Apr. 19, 2011.
   - Later ALJ and Commission outcome: **UNKNOWN** (not opened).
-- **Exit node:** Maritime Communications/Land Mobile, LLC.
-- **Relays:** S/RJW Partnership, Ltd.; Communications Investments, Inc.
-- **Entry nodes:** Sandra M. DePriest (disclosed, 100%); Donald R. DePriest (her spouse; **alleged** real party in interest and de facto controller).
+- **Licensee:** Maritime Communications/Land Mobile, LLC.
+- **Intermediate companies:** S/RJW Partnership, Ltd.; Communications Investments, Inc.
+- **Ultimate owners / controllers:** Sandra M. DePriest (disclosed, 100%); Donald R. DePriest (her spouse; **alleged** real party in interest and de facto controller).
 - **Credit:** "$2,737,000" on a "$7,820,000 winning bid" (p. 30155, ¶ 12).
 - **Source read (F1):** FCC 11-64 as reprinted at 76 Fed. Reg. 30154–30168 (May 24, 2011), FR Doc. 2011-12792 — https://www.govinfo.gov/content/pkg/FR-2011-05-24/pdf/2011-12792.pdf (the FCC original was not opened).
 
@@ -188,9 +188,9 @@ Compiled 2026-10-11 with AI assistance (Claude). Every hop has an unchecked `[ ]
 
 - **Jurisdiction:** US (FCC 15-104, 30 FCC Rcd 8887 (2015); FCC 20-160 (2020); SNR Wireless LicenseCo v. FCC, 868 F.3d 1021 (D.C. Cir. 2017); Northstar Wireless v. FCC, No. 18-1209 (D.C. Cir. 2022)).
 - **Years active:** 2014–2022.
-- **Exit nodes:** Northstar Wireless, LLC; SNR Wireless LicenseCo, LLC.
-- **Relays:** Northstar Spectrum, LLC; Northstar Manager, LLC; SNR Wireless HoldCo, LLC; American AWS-3 Wireless II / III L.L.C. (DISH subsidiaries).
-- **Entry node:** DISH Network Corp. (85% indirect equity; de facto control found by the FCC).
+- **Licensees:** Northstar Wireless, LLC; SNR Wireless LicenseCo, LLC.
+- **Intermediate companies:** Northstar Spectrum, LLC; Northstar Manager, LLC; SNR Wireless HoldCo, LLC; American AWS-3 Wireless II / III L.L.C. (DISH subsidiaries).
+- **Ultimate owner / controller:** DISH Network Corp. (85% indirect equity; de facto control found by the FCC).
 - **Amounts:** "$13,327,423,700" in bids and credits of "roughly $3.3 billion" (2017 slip op. p. 9).
 - **Sources read:**
   - **J1:** D.C. Cir. No. 15-1330 (Aug. 29, 2017) — https://cases.justia.com/federal/appellate-courts/cadc/15-1330/15-1330-2017-08-29.pdf
@@ -220,8 +220,8 @@ Compiled 2026-10-11 with AI assistance (Claude). Every hop has an unchecked `[ ]
 
 - **Jurisdiction:** US (S.D.N.Y. No. 03 Civ. 8762 (SAS), 345 F. Supp. 2d 313 (July 29, 2004)).
 - **Years active:** FCC auctions from the late 1990s to the early 2000s. A reported $130M settlement without admission is **secondary** knowledge only (the DOJ release was not opened).
-- **Exit nodes:** bidder LPs, e.g., Fortunet Wireless, High Country, New England Wireless, Southeast Wireless, Aer Force, BAL/Rivgam, BCK/Rivgam, Betapage, PTPMS, PTPMS II, Theta.
-- **Entry node:** Mario Gabelli / "Gabelli-related entities" (**alleged**).
+- **Licensees:** bidder LPs, e.g., Fortunet Wireless, High Country, New England Wireless, Southeast Wireless, Aer Force, BAL/Rivgam, BCK/Rivgam, Betapage, PTPMS, PTPMS II, Theta.
+- **Ultimate owner / controller:** Mario Gabelli / "Gabelli-related entities" (**alleged**).
 - **Source read:** https://case-law.vlex.com/vid/u-s-ex-rel-887089102 (commercial reprint; reporter page numbers not shown). Official copy not found.
 
 | # | From | To | Equity / control | Quote | Location | |
@@ -253,8 +253,8 @@ Compiled 2026-10-11 with AI assistance (Claude). Every hop has an unchecked `[ ]
 - **Suitability:** these are good tests of recovering a foreign-state owner over 3–5 hops. They are **not concealment cases**: ownership was disclosed to the FCC.
 
 ### P6. China Mobile International (USA) Inc. — FCC 19-38 (May 10, 2019) denial
-- **Exit node:** China Mobile International (USA) Inc. (Delaware; Section 214 applicant, never authorized).
-- **Entry node:** PRC government / SASAC.
+- **Licensee:** China Mobile International (USA) Inc. (Delaware; Section 214 applicant, never authorized).
+- **Ultimate owner / controller:** PRC government / SASAC.
 
 | # | From | To | Jur. | Equity / control | Date | Quote | Page | |
 |---|---|---|---|---|---|---|---|---|
@@ -266,8 +266,8 @@ Compiled 2026-10-11 with AI assistance (Claude). Every hop has an unchecked `[ ]
 | 5 | Intermediates between China Mobile International and China Mobile Ltd (e.g., BVI holding companies) | | | | | **UNSUPPORTED** | — | n/a: gap, no primary source yet (nothing to verify) |
 
 ### P7. China Telecom (Americas) Corp. (CTA) — FCC 21-114 revocation (Oct. 2021)
-- **Exit node:** CTA (Delaware; Section 214 authority since 2002).
-- **Entry node:** SASAC / State Council.
+- **Licensee:** CTA (Delaware; Section 214 authority since 2002).
+- **Ultimate owner / controller:** SASAC / State Council.
 - **Appeal:** the D.C. Cir. upheld the revocation (No. 21-1233, Dec. 2022). The opinion is listed as sealed on FindLaw and was not read.
 
 | # | From | To | Jur. | Equity / control | Date | Quote | Page | |
@@ -278,8 +278,8 @@ Compiled 2026-10-11 with AI assistance (Claude). Every hop has an unchecked `[ ]
 | 3 | China Telecommunications Corp. | SASAC | PRC | control | — | "CTA is ultimately owned and controlled, through CTCL and China Telecom, by SASAC" | p. 71 | [x] verified by user |
 
 ### P8. China Unicom (Americas) Operations Ltd. (CUA) — FCC 22-9 revocation (adopted Jan. 27, 2022)
-- **Exit node:** CUA. Its state of incorporation is UNSUPPORTED.
-- **Entry node:** SASAC.
+- **Licensee:** CUA. Its state of incorporation is UNSUPPORTED.
+- **Ultimate owner / controller:** SASAC.
 
 | # | From | To | Jur. | Equity / control | Date | Quote | Page | |
 |---|---|---|---|---|---|---|---|---|
@@ -290,8 +290,8 @@ Compiled 2026-10-11 with AI assistance (Claude). Every hop has an unchecked `[ ]
 | 5 | Names of the intervening holding companies in hop 3 | | | | | **UNSUPPORTED** | — | n/a: gap, no primary source yet (nothing to verify) |
 
 ### P9. Pacific Networks Corp. / ComNet (USA) LLC — FCC 22-22 revocation (adopted Mar. 16, 2022)
-- **Exit nodes:** ComNet (USA) LLC (Delaware, formerly CM Tel (USA) LLC); Pacific Networks Corp.
-- **Entry node:** CITIC Group Corp. → PRC government.
+- **Licensees:** ComNet (USA) LLC (Delaware, formerly CM Tel (USA) LLC); Pacific Networks Corp.
+- **Ultimate owner / controller:** CITIC Group Corp. → PRC government.
 - **Appeal:** D.C. Cir. No. 22-1054 (2023), not read.
 
 | # | From | To | Jur. | Equity / control | Date | Quote | Page | |
@@ -319,9 +319,9 @@ Compiled 2026-10-11 with AI assistance (Claude). Every hop has an unchecked `[ ]
 ### P10. VimpelCom (VEON) / Unitel LLC, Uzbekistan — Takilant
 - **Jurisdiction:** UZ / US (S.D.N.Y. 16-cr-137) / NL.
 - **Years active:** 2006–2012. Resolved Feb. 18, 2016.
-- **Exit node:** Unitel LLC.
-- **Relays:** VimpelCom Ltd (Bermuda; jurisdiction UNSUPPORTED here) and Takilant Ltd (Gibraltar; UNSUPPORTED).
-- **Entry node:** the "Foreign Official", reported as Gulnara Karimova (secondary only).
+- **Licensee:** Unitel LLC.
+- **Intermediate companies:** VimpelCom Ltd (Bermuda; jurisdiction UNSUPPORTED here) and Takilant Ltd (Gibraltar; UNSUPPORTED).
+- **Ultimate owner / controller:** the "Foreign Official", reported as Gulnara Karimova (secondary only).
 
 | # | From | To | Jur. | Equity / control | Date | Quote | Source | Page | |
 |---|---|---|---|---|---|---|---|---|---|
@@ -339,9 +339,9 @@ Compiled 2026-10-11 with AI assistance (Claude). Every hop has an unchecked `[ ]
 ### P11. Telia / OOO Coscom (Ucell), Uzbekistan — Takilant
 - **Jurisdiction:** UZ / NL / US / SE.
 - **Years active:** 2007–2010+. Resolved Sept. 2017.
-- **Exit node:** OOO Coscom (Ucell).
-- **Relays:** TeliaSonera Uzbek Telecom Holding B.V. ("Uzbek Holding", NL); an unnamed minority holder (Takilant per DOJ/SEC, UNSUPPORTED).
-- **Entry node:** "Government Official A" (reported as Karimova; secondary only).
+- **Licensee:** OOO Coscom (Ucell).
+- **Intermediate companies:** TeliaSonera Uzbek Telecom Holding B.V. ("Uzbek Holding", NL); an unnamed minority holder (Takilant per DOJ/SEC, UNSUPPORTED).
+- **Ultimate owner / controller:** "Government Official A" (reported as Karimova; secondary only).
 
 | # | From | To | Jur. | Equity / control | Date | Quote | Source | Page | |
 |---|---|---|---|---|---|---|---|---|---|
@@ -357,9 +357,9 @@ Compiled 2026-10-11 with AI assistance (Claude). Every hop has an unchecked `[ ]
 
 ### P12. MTS / Uzdunrobita, Uzbekistan — Swisdorn, Takilant, KolorIt
 - **Jurisdiction:** UZ / US (DOJ; SEC). Years: 2004–2012.
-- **Exit node:** Uzdunrobita (MTS's Uzbek mobile operator).
-- **Relays:** Swisdorn (to 2004); Takilant Ltd and Takilant's unnamed subsidiary (2008); KolorIt Design (2009); an unnamed proxy (nominee) of Government Official A.
-- **Entry node:** "Government Official A" (unnamed in both documents; "her"; described as a relative of the Uzbek president). Identity in press reports is secondary only, so **don't name her in ground truth**.
+- **Licensee:** Uzdunrobita (MTS's Uzbek mobile operator).
+- **Intermediate companies:** Swisdorn (to 2004); Takilant Ltd and Takilant's unnamed subsidiary (2008); KolorIt Design (2009); an unnamed proxy (nominee) of Government Official A.
+- **Ultimate owner / controller:** "Government Official A" (unnamed in both documents; "her"; described as a relative of the Uzbek president). Identity in press reports is secondary only, so **don't name her in ground truth**.
 - **Sources read by user:**
   - **M1:** DOJ Statement of Facts — https://www.justice.gov/archives/opa/press-release/file/1141616/dl ("first document")
   - **M2:** SEC Order, Rel. No. 34-85261 (2019) — https://www.sec.gov/files/litigation/admin/2019/34-85261.pdf ("second document")
@@ -403,8 +403,8 @@ Compiled 2026-10-11 with AI assistance (Claude). Every hop has an unchecked `[ ]
 - **Recommendation:** cite it in the paper as journalist-documented. Don't use it as primary-sourced ground truth unless the registry extracts are obtained.
 
 ### Azercell (Azerbaijan) — partial case
-- **Exit node:** Azercell Telekom.
-- **Relays:** Azertel (Turkey) and Fintur Holdings B.V. (NL).
+- **Licensee:** Azercell Telekom.
+- **Intermediate companies:** Azertel (Turkey) and Fintur Holdings B.V. (NL).
 - **Owners:** TeliaSonera and Turkcell, plus an **unnamed 42% holder**.
 
 | # | From | To | Equity / control | Quote | Source | Page | |

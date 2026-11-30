@@ -4,6 +4,8 @@ Deadlines: full paper draft due **Dec 1, 2026**; final paper (plus current tool 
 
 **Current priority (2026-11-30):** the paper draft (Methods, Results, Limitations, AI-use disclosure). NANP import paused and reported as in progress; resumes after the draft.
 
+**Paused 2026-11-30 — resume here:** (1) user checks the one new alarm label (Frontier Communications of Indiana); (2) two-rate scoring of the negative controls with the labels; (3) refresh the alarm table in `results/paper_tables.*` with the labeled breakdown; (4) results figures. Week 6 "Evaluation" below has the details.
+
 ## Week 1 — Oct 12–18: Ground truth + data model
 - [x] Ground-truth research draft (AI-assisted) → `ground_truth/cases.md`
 - [x] User verifies every hop against primary documents (P1–P12 done 2026-10-22; UNSUPPORTED rows relabeled as gaps)
@@ -31,7 +33,8 @@ Deadlines: full paper draft due **Dec 1, 2026**; final paper (plus current tool 
 - [x] Hand-build development-case graphs and run metrics on them → `results/dev_cases.md`
 - [x] Graph judgment calls accepted; control reach searches the whole ownership chain
 - [x] User OK on the "backed by its owners' equity" rule for control without equity
-- [ ] Verify DISH, CITIC Telecom International and CITIC Limited were publicly traded at the snapshot dates
+- [x] Verify DISH, CITIC Telecom International and CITIC Limited were publicly traded at the snapshot dates (all three yes; 12 quotes verified by user 2026-11-30 with `scripts/check_listing_quotes.py`; sources in `ground_truth/cases.md` P4/P9)
+- [ ] Later: source the other publicly-traded flags in `ground_truth/graphs/cases.csv`, China Mobile Limited (P6), China Telecom Corporation Limited (P7) and China Unicom (Hong Kong) Limited (P8), at their snapshot dates: Claude gathers filing quotes, extends `scripts/check_listing_quotes.py` (or a sibling script) so the user checks them one at a time, then notes the sources in `cases.md` and drops the "(open)" in ASSUMPTIONS.md if all flags are sourced
 - [x] P3 status labels confirmed (rows 1–4, 7–9 stated; 5, 6, 10 alleged)
 - [x] P2 rows 9–11 confirmed "alleged"
 - [x] P7 row 2 reworded: fn. 423 cites the Executive Branch Recommendation re CTA at 33
@@ -89,12 +92,12 @@ New:
   - [x] FCC Robocall Mitigation Database (RMD)
   - [ ] FTC and FCC enforcement actions and press releases
   - [ ] NANP numbering data: Operating Company Numbers (OCNs) (user to confirm the exact source the advisor meant)
-  - [ ] Paper: Hamid, Adei & Reaves, "Characterizing the Deployment of the STIR/SHAKEN Telephone Network PKI", IMC '26 (`docs/3777912.3839819.pdf`)
+  - [x] Paper: Hamid, Adei & Reaves, "Characterizing the Deployment of the STIR/SHAKEN Telephone Network PKI", IMC '26 (`docs/3777912.3839819.pdf`); read 2026-11-30, notes and draft Related Work paragraph in `docs/related_work_stir_shaken.md`
 
 Evaluation:
 - [ ] Case-study reconstruction (owner-revealing documents hidden), held-out cases last
 - [x] Planted structures in a separate, clearly marked data copy (`data/planted/`, built and reviewed 2026-11-23; nominee planting still under discussion)
-- [ ] Negative controls (large + small legitimate carriers): FRN table verified by user 2026-11-23 (90 included) and report built (`python -m teleownermap.negative_controls`); waiting on the decisions below
+- [ ] Negative controls (large + small legitimate carriers): FRN table verified by user 2026-11-23 (90 included; 88 after the 2026-11-30 wrong-FRN removals) and report built and rerun 2026-11-30 (`python -m teleownermap.negative_controls --include yes`); remaining: scoring below
 - [x] User: verify `ground_truth/negative_control_frns.csv` (65 rows marked "check"; done 2026-11-23 with `python -m teleownermap.frn_check`: 64 yes, 1 no)
 - [x] Decided: count Form 602 named upstream parties in a third view (2026-11-19)
 - [x] Build the "with named upstream parties" view (built 2026-11-23: `metrics/from_db.py` view "named_upstream", reported in `results/negative_controls.md`; judgment calls waiting on the user)
@@ -104,9 +107,17 @@ Evaluation:
 - [x] Decided 2026-11-23 (two rates, known-parties list, X = 10%, documented view, alarms reviewed): negative-control false-alarm details. (1) Subsidiaries count as outsiders under the current wording (Cellco ends at GTE Corporation 18%, a Verizon subsidiary): (a) judge only the "with named upstream parties" view, if intermediate companies have named links; or (b) list each control's known corporate family in the answer key and count only owners outside it. (2) Which view is judged (suggested: named-upstream view, others reported alongside). (3) X%: suggested 10%, the threshold above which FCC requires Form 602 disclosure
 - [x] Decided: planted-structure design (3 patterns × ~10, "planted:" prefix, found = range above 0)
 - [ ] ~~User: label the owner names that trigger negative-control alarms (`python -m teleownermap.known_parties`)~~ Stopped 2026-11-30 after 3 of 46: each owner needed research the walk didn't give, so the labels wouldn't be the user's decisions. Replaced (after the draft) by: Claude drafts 4–6 plain-language rule questions with examples, user decides the rules, Claude labels each owner by the rules with a checkable citation (unfitting ones left unresolved), user checks the citations; the draft reports alarms unreviewed as an upper bound
-- [ ] Apply known parties and two-rate scoring to the negative-control report; review each alarm
+- [x] Rules decided 2026-11-30 (six rules, see decisions.md). Claude drafted 43 labels with citations and quotes (2026-11-30); user: check every label (`python -m teleownermap.known_parties check`)
+- [x] User checked all labels (2026-11-30: 42 confirmed, none rejected; Goodwin confirmed unresolved; Rachesky set to stale after widening rule 1)
+- [x] Control 7 (Frontier): both deals closed before the snapshot; answer key updated per FRN (Verizon ×10, BCE ×1) and report rerun (2026-11-30)
+- [ ] User: check the one new drafted label (Frontier Communications of Indiana, data error) with `known_parties check`
+- [x] Wrong-FRN rows (CommNet Cellular 0001621663, 0017329715) removed from the negative-control list and report rerun (2026-11-30)
+- [ ] NOT DONE: apply the known-parties labels and two-rate scoring to the negative-control report (decided 2026-11-23 and 2026-11-30): parent-recovery rate; false-alarm rate as a user would see it (stale filings and tool data errors included), broken down by cause (stale filing / tool data error / unexplained outsider / unresolved), plus a second rate without stale filings; actual owners and family/known holders reported as answer-key corrections, not false alarms; report the 2 FRNs removed as wrong FRNs and control 7's per-FRN answer-key update
+- [ ] NOT DONE: refresh `tab:alarms` in `results/paper_tables.*` with the labeled breakdown once scoring is built (it still reports alarms unreviewed, as an upper bound)
+- [ ] NOT DONE: tool error found by the labels: a licensee treated as a terminal party shows as 100% owner of itself (CenturyTel of Postville, Frontier Communications of Indiana); investigate and fix after scoring (counted as data-error false alarms until then)
 - [x] Build the planted structures (2026-11-23: `python -m teleownermap.planted`; 30 plants, all as designed; see `results/planted.md`)
-- [x] Results tables for the paper (2026-11-30: `python -m teleownermap.paper_tables` → `results/paper_tables.md` / `.tex`; figures still to do)
+- [x] Results tables for the paper (2026-11-30: `python -m teleownermap.paper_tables` → `results/paper_tables.md` / `.tex`; regenerated after the control 7 rerun)
+- [ ] NOT DONE: results figures for the paper
 - [x] Build: Form 602 C/P rule (C where present, P-only licensees labeled "proposed" and reported separately) (built 2026-11-23 in `metrics/from_db.py`; negative-control report shows where P filings are used)
 - [ ] If time this week: date-aware C/P rule. Count only Form 602 filings made on or before the snapshot; use the filer's newest C by then, flagged "ownership change proposed after the last current filing" when a later P (by the snapshot) exists (65 filers have a P newer than their newest C); use the newest P (labeled proposed) only when there's no C by then. Keep the rule per filer, plus a conflict flag when a newer C anywhere in the chain names owners that disagree with an older P ("possibly superseded by [filer]'s current filing on [date]") (decided 2026-11-23)
 - [ ] If time this week: stop double counting in the named-upstream view. A Form 602 lists one stake at every level (e.g. NTT DoCoMo and NTT, each ≤16%, for one ~16% stake in AT&T Wireless), and the model counts each level, so Japan's Ministry of Finance shows up to 32% where at most ~6% is possible; count one stake once (decided 2026-11-23)
@@ -114,7 +125,7 @@ Evaluation:
 
 ## Weeks 7–8 — Nov 25 (overflow Nov 27–28 if needed): Deliverables + paper (Nov 26 off, Thanksgiving; Nov 27–28 off too if everything is done)
 User-friendly deliverables (web app may slip past the deadline):
-- [ ] Tidy Python library API: search by licensee/FRN and by person
+- [ ] Tidy Python library API: search by licensee/FRN and by person (search and `describe` built 2026-11-30 in `src/teleownermap/api.py`; still to do: `ownership()` wrapping `from_db.analyze_entity`, after the named-upstream double-counting fix lands)
 - [ ] Step-by-step `SETUP.md` for non-technical users (8 GB RAM, ~20 GB disk) (draft written 2026-11-19; user to review)
 - [x] Draft `ASSUMPTIONS.md` from `decisions.md` (2026-11-19; user to review)
 - [ ] Web app (Cytoscape.js graph view): search, owner probabilities, evidence trail, "possible match, unverified" labels, toggle for unverified matches
@@ -124,7 +135,7 @@ User-friendly deliverables (web app may slip past the deadline):
 
 Paper:
 - [ ] Update Methods (from `methodology.md`) and write Results (user has been writing throughout)
-- [ ] Limitations and AI-use disclosure
+- [ ] Limitations and AI-use disclosure (include: stale FCC ownership filings after acquisitions and the possible `a_aatc` flag; answer-key corrections caught by the tool, e.g. Apollo/Brightspeed, Searchlight/Consolidated, Verizon–Frontier; alarm labels drafted by Claude under user-set rules and checked in full by the user; one labeler)
 
 ## Buffer + submission — Nov 29–Dec 7 (draft due Dec 1; final due Dec 7, 17:00)
 - [ ] Spare week for anything that slipped
@@ -140,3 +151,4 @@ Paper:
 - [ ] Change-over-time analysis: metrics across a case's history (e.g. P7 before/after 2007, P9's 2008 CITIC transfer) instead of one snapshot date
 - [ ] OpenCorporates, state registries, ICIJ, national registries
 - [ ] Red-flag overlay, "most suspicious" ranking, BODS export, possible GitHub Pages site
+- [ ] Flag ownership statements filed before a completed transfer of control (using `a_aatc`), so stale filings show as possibly out of date (from alarm rule 1, 2026-11-30)

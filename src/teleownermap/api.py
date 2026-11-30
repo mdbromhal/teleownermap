@@ -1,0 +1,484 @@
+"""Library API: find licensees, companies and people, and see what the data says about them.
+
+    from teleownermap import api
+    con = api.open_db()                      # read-only
+    hits = api.find_entity(con, "northstar wireless")
+    hits = api.find_entity(con, "0024288620")   # an FRN, LEI or RMD number works too
+    people = api.find_person(con, "muleta")
+    print(api.describe(con, hits[0].entity_ids[0]))
+
+Choices (docs/decisions.md, 2026-11-30):
+- Search covers every entity, each labeled with what it is (FRN holder, RMD provider,
+  GLEIF company, or named only in a filing record), so owners and officers that appear
+  only inside filings can still be found.
+- A name hit must contain every word of the query (after the same cleaning entity matching
+  uses: romanized, uppercased, punctuation removed). Exact matches come first, then by
+  Jaro-Winkler similarity; there is no hidden similarity cutoff.
+- People are shown with their roles, state and country only. No contact detail or hash
+  value is ever returned.
+- Entities named only in a filing record get one entity per record. Hits with the same
+  cleaned name, type and kind are grouped into one result listing every entity ID; this is
+  display only: they are not linked or merged, and the result says "same name only".
+
+Nothing here writes to the database.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import duckdb
+
+from teleownermap.matching.names import normalize_person
+
+ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_DB = ROOT / "data" / "teleownermap.duckdb"
+UNVERIFIED_LABEL = "Possible match, unverified"
+NAME_ATTRS = ("name", "other_name_1", "other_name_2", "other_name_3", "other_name_4",
+              "other_name_5")  # fmt: skip
+LOCATION_ATTRS = ("address_state", "address_country", "rmd:country", "jurisdiction")
+MAX_CANDIDATES = 1_000_000  # (entity, name) rows read before word filtering; protects memory
+
+_FRN = re.compile(r"^(?:FRN:?)?\s*(\d{1,10})$", re.I)
+_LEI = re.compile(r"^(?:LEI:?)?\s*([A-Z0-9]{18}\d{2})$", re.I)
+_RMD = re.compile(r"^(RMD\d+)$", re.I)
+
+
+@dataclass
+class Hit:
+    """One search result. `entity_ids` has more than one ID only for grouped filing-record
+    entities that share a name (same name only; not linked)."""
+
+    name: str
+    entity_type: str
+    kind: str
+    entity_ids: list[str]
+    identifiers: dict[str, str] = field(default_factory=dict)
+    matched_name: str | None = None
+    note: str | None = None
+    summary: list[str] = field(default_factory=list)
+    """For people: state/country and a few roles (see `describe` for all)."""
+
+    def __str__(self) -> str:
+        ids = ", ".join(f"{k} {v}" for k, v in self.identifiers.items())
+        head = f"{self.name}  [{self.entity_type}; {self.kind}{'; ' + ids if ids else ''}]"
+        lines = [head]
+        if self.matched_name and self.matched_name != self.name:
+            lines.append(f"  matched name: {self.matched_name}")
+        if not self.entity_ids:
+            pass
+        elif len(self.entity_ids) == 1:
+            lines.append(f"  id: {self.entity_ids[0]}")
+        else:
+            lines.append(f"  ids ({len(self.entity_ids)}): {', '.join(self.entity_ids[:5])}"
+                         + (" ..." if len(self.entity_ids) > 5 else ""))  # fmt: skip
+        if self.note:
+            lines.append(f"  note: {self.note}")
+        lines.extend(f"  {s}" for s in self.summary)
+        return "\n".join(lines)
+
+
+@dataclass
+class Role:
+    """One statement linking the entity to something: what it is, to whom, and the source."""
+
+    role: str
+    direction: str  # "holds" (entity is the interested party) or "held by"
+    other: str
+    other_id: str | None
+    title: str | None
+    share: str | None
+    status: str
+    basis: str
+    date: str | None
+    record_id: str | None
+
+
+@dataclass
+class Candidate:
+    """A stored "possibly same" match candidate. Never a merge."""
+
+    other_id: str
+    other_name: str
+    score: float
+    rank: int | None
+    label: str
+
+
+@dataclass
+class Description:
+    entity_id: str
+    entity_type: str
+    kind: str
+    names: list[str]
+    identifiers: dict[str, list[str]]
+    location: dict[str, list[str]]
+    roles: list[Role]
+    licenses: list[tuple[str | None, str | None, str | None]]
+    license_count: int
+    candidates: list[Candidate]
+    flags: list[str]
+
+    def __str__(self) -> str:
+        out = [f"{self.names[0] if self.names else self.entity_id}",
+               f"  id: {self.entity_id}  [{self.entity_type}; {self.kind}]"]  # fmt: skip
+        if len(self.names) > 1:
+            out.append("  other names: " + "; ".join(self.names[1:]))
+        for scheme, vals in self.identifiers.items():
+            out.append(f"  {scheme}: {', '.join(vals)}")
+        for name, vals in self.location.items():
+            out.append(f"  {name}: {', '.join(vals)}")
+        for f in self.flags:
+            out.append(f"  flag: {f}")
+        if self.license_count:
+            shown = ", ".join(f"{c or '?'} ({s or '?'}, {st or '?'})" for c, s, st in self.licenses)
+            out.append(f"  licenses held: {self.license_count} (e.g. {shown})")
+        if self.roles:
+            out.append(f"  statements ({len(self.roles)}):")
+            for r in self.roles:
+                extra = "; ".join(x for x in (r.title, r.share, r.status, r.basis, r.date) if x)
+                out.append(f"    {r.direction} {r.role}: {r.other} ({extra}) [{r.record_id}]")
+        if self.candidates:
+            out.append("  possibly same (not merged):")
+            for c in self.candidates:
+                rank = f"rank {c.rank}, " if c.rank is not None else ""
+                out.append(
+                    f"    {c.other_name} [{c.other_id}] {rank}score {c.score:.3f}: {c.label}"
+                )
+        return "\n".join(out)
+
+
+def open_db(path: str | Path = DEFAULT_DB) -> duckdb.DuckDBPyConnection:
+    """Open the database read-only, so searching never blocks or changes anything."""
+    con = duckdb.connect(str(path), read_only=True)
+    con.execute("SET memory_limit = '1GB'")
+    return con
+
+
+def _words(text: str) -> list[str]:
+    """The cleaning entity matching uses (romanize, uppercase, drop punctuation), as words."""
+    return (normalize_person(text) or "").split()
+
+
+def _kind(con, entity_id: str) -> str:
+    if entity_id.startswith("planted:"):
+        return "planted (synthetic test data)"
+    if entity_id.startswith("lei:"):
+        return "GLEIF company"
+    if entity_id.startswith("frn:"):
+        rmd = con.execute(
+            "SELECT 1 FROM identifiers WHERE entity_id = ? AND scheme = 'RMD' LIMIT 1",
+            [entity_id],
+        ).fetchone()
+        return "FRN holder, RMD provider" if rmd else "FRN holder"
+    return "named in a filing record (no FRN of its own)"
+
+
+def _display_name(con, entity_id: str) -> str:
+    row = con.execute(
+        "SELECT value FROM attributes WHERE entity_id = ? AND name = 'name' AND value IS NOT NULL "
+        "ORDER BY valid_from DESC NULLS LAST, value LIMIT 1",
+        [entity_id],
+    ).fetchone()
+    return row[0] if row else entity_id
+
+
+def _ids(con, entity_ids: list[str]) -> dict[str, str]:
+    rows = con.execute(
+        "SELECT scheme, min(value) FROM identifiers WHERE entity_id IN (SELECT unnest(?)) "
+        "AND NOT conflict_flag GROUP BY scheme ORDER BY scheme",
+        [entity_ids],
+    ).fetchall()
+    return dict(rows)
+
+
+def _by_identifier(con, query: str) -> list[str] | None:
+    """Entity IDs for an FRN, LEI or RMD number, or None if the query isn't one."""
+    q = query.strip()
+    if m := _FRN.match(q):
+        return [f"frn:{m.group(1).zfill(10)}"] if con.execute(
+            "SELECT 1 FROM entities WHERE entity_id = ?", [f"frn:{m.group(1).zfill(10)}"]
+        ).fetchone() else []  # fmt: skip
+    if m := _LEI.match(q):
+        scheme, value = "LEI", m.group(1).upper()
+    elif m := _RMD.match(q):
+        scheme, value = "RMD", m.group(1).upper()
+    else:
+        return None
+    rows = con.execute(
+        "SELECT DISTINCT entity_id FROM identifiers WHERE scheme = ? AND value = ?",
+        [scheme, value],
+    ).fetchall()
+    return [r[0] for r in rows]
+
+
+def _hit(con, entity_id: str, matched: str | None = None) -> Hit:
+    etype = con.execute("SELECT entity_type FROM entities WHERE entity_id = ?", [entity_id])
+    row = etype.fetchone()
+    return Hit(
+        name=_display_name(con, entity_id),
+        entity_type=row[0] if row else "?",
+        kind=_kind(con, entity_id),
+        entity_ids=[entity_id],
+        identifiers=_ids(con, [entity_id]),
+        matched_name=matched,
+    )
+
+
+def _search(con, query: str, limit: int, person: bool | None) -> list[Hit]:
+    by_id = _by_identifier(con, query)
+    if by_id is not None:
+        return [_hit(con, e) for e in by_id[:limit]]
+    words = _words(query)
+    if not words:
+        return []
+    # Cheap SQL prefilter on punctuation-free uppercase text (AT&T -> ATT, L.L.C. -> LLC);
+    # the exact word test below uses the same cleaning as entity matching.
+    squash = "regexp_replace(upper(a.value), '[^A-Z0-9]+', '', 'g')"
+    conds = " AND ".join(f"contains({squash}, ?)" for _ in words)
+    type_cond = {True: "AND e.entity_type = 'person'",
+                 False: "AND e.entity_type <> 'person'", None: ""}[person]  # fmt: skip
+    rows = con.execute(
+        f"""
+        SELECT DISTINCT a.entity_id, e.entity_type, a.value,
+               jaro_winkler_similarity(
+                   trim(regexp_replace(upper(a.value), '[^A-Z0-9]+', ' ', 'g')), ?) AS jw
+        FROM attributes a JOIN entities e USING (entity_id)
+        WHERE a.name IN (SELECT unnest(?)) AND a.value IS NOT NULL
+          AND e.entity_type <> 'unknown_owner' {type_cond} AND {conds}
+        LIMIT {MAX_CANDIDATES}
+        """,
+        [" ".join(words), list(NAME_ATTRS), *words],
+    ).fetchall()
+    want = set(words)
+    best: dict[str, tuple] = {}
+    cache: dict[str, list[str]] = {}
+    for entity_id, etype, value, jw in rows:
+        name_words = cache.get(value)
+        if name_words is None:
+            name_words = cache[value] = _words(value)
+        if not want <= set(name_words):
+            continue
+        exact = name_words == words
+        key = (exact, jw)
+        if entity_id not in best or key > best[entity_id][0]:
+            best[entity_id] = (key, etype, value, " ".join(name_words))
+    # Group filing-record entities (one per record) that share a cleaned name and type.
+    groups: dict[tuple, dict] = {}
+    for entity_id, (key, etype, value, clean) in best.items():
+        filing_only = not entity_id.startswith(("frn:", "lei:", "planted:"))
+        gkey = ("filing", clean, etype) if filing_only else ("own", entity_id)
+        g = groups.setdefault(gkey, {"key": key, "ids": [], "value": value, "etype": etype})
+        g["ids"].append(entity_id)
+        g["key"] = max(g["key"], key)
+    ranked = sorted(groups.values(), key=lambda g: (g["key"], -len(g["ids"])), reverse=True)
+    hits = []
+    for g in ranked[:limit]:
+        ids = sorted(g["ids"])
+        if len(ids) == 1:
+            h = _hit(con, ids[0], g["value"])
+        else:
+            h = Hit(
+                name=g["value"],
+                entity_type=g["etype"],
+                kind="named in filing records (no FRN of its own)",
+                entity_ids=ids,
+                identifiers=_ids(con, ids),
+                matched_name=g["value"],
+                note=f"{len(ids)} filing-record entities with this name; same name only, "
+                "not linked or merged",
+            )
+        hits.append(h)
+    if len(rows) >= MAX_CANDIDATES:
+        hits.append(Hit(name="(search stopped early)", entity_type="-", kind="-", entity_ids=[],
+                        note=f"more than {MAX_CANDIDATES:,} candidate names; add words to "
+                        "narrow the search"))  # fmt: skip
+    return hits
+
+
+def find_entity(con: duckdb.DuckDBPyConnection, query: str, *, limit: int = 25) -> list[Hit]:
+    """Licensees, companies, governments and unclassified parties by name, FRN, LEI or RMD
+    number. People are left out of name search (use `find_person`) but an FRN that belongs
+    to a person is still returned."""
+    return _search(con, query, limit, person=False if _by_identifier(con, query) is None else None)
+
+
+def find_person(con: duckdb.DuckDBPyConnection, name: str, *, limit: int = 25) -> list[Hit]:
+    """People by name. FCC writes most person names "Last, First Middle"; word order doesn't
+    matter here."""
+    hits = _search(con, name, limit, person=True)
+    for h in hits:
+        if not h.entity_ids:
+            continue
+        d = describe(con, h.entity_ids[0], max_roles=3, candidates=False)
+        h.summary = [f"{k}: {', '.join(v)}" for k, v in d.location.items()]
+        h.summary += [
+            f"{r.direction} {r.role}: {r.other}"
+            + (f" ({r.title})" if r.title else "")
+            + (f" {r.share}" if r.share else "")
+            for r in d.roles
+        ]
+        if len(h.entity_ids) > 1:
+            h.summary.append("(roles shown for the first ID only)")
+    return hits
+
+
+def _share(lo: float | None, hi: float | None) -> str | None:
+    if lo is None and hi is None:
+        return None
+    fmt = lambda v: "?" if v is None else f"{v:.0%}" if v * 100 == int(v * 100) else f"{v:.2%}"  # noqa: E731
+    return fmt(lo) if lo == hi else f"{fmt(lo)}-{fmt(hi)}"
+
+
+def describe(
+    con: duckdb.DuckDBPyConnection, entity_id: str, *, max_roles: int = 50, candidates: bool = True
+) -> Description:
+    """What the data says about one entity: names, identifiers, state/country, licenses,
+    statements it makes or is the subject of, and stored "possibly same" candidates."""
+    row = con.execute(
+        "SELECT entity_type FROM entities WHERE entity_id = ?", [entity_id]
+    ).fetchone()
+    if row is None:
+        raise KeyError(f"no entity {entity_id!r}")
+    names = [r[0] for r in con.execute(
+        "SELECT value FROM attributes WHERE entity_id = ? AND name IN (SELECT unnest(?)) "
+        "AND value IS NOT NULL GROUP BY value ORDER BY max(valid_from) DESC NULLS LAST, value",
+        [entity_id, list(NAME_ATTRS)],
+    ).fetchall()]  # fmt: skip
+    idents: dict[str, list[str]] = {}
+    for scheme, value in con.execute(
+        "SELECT DISTINCT scheme, value FROM identifiers WHERE entity_id = ? ORDER BY 1, 2",
+        [entity_id],
+    ).fetchall():
+        idents.setdefault(scheme, []).append(value)
+    location: dict[str, list[str]] = {}
+    for name, value in con.execute(
+        "SELECT DISTINCT name, value FROM attributes WHERE entity_id = ? "
+        "AND name IN (SELECT unnest(?)) AND value IS NOT NULL AND NOT is_sensitive ORDER BY 1, 2",
+        [entity_id, list(LOCATION_ATTRS)],
+    ).fetchall():
+        location.setdefault(name, []).append(value)
+
+    rels = con.execute(
+        f"""
+        SELECT 'holds' AS dir, r.interest_type, coalesce(r.subject_entity_id, r.subject_license_id),
+               r.subject_license_id IS NOT NULL, r.title_as_written, r.share_min, r.share_max,
+               r.assertion_status, r.basis, coalesce(r.filing_date, r.start_date), r.record_id
+        FROM relationships r WHERE r.interested_party_id = ? AND r.interest_type <> 'license_holder'
+        UNION ALL
+        SELECT 'held by', r.interest_type, r.interested_party_id, FALSE, r.title_as_written,
+               r.share_min, r.share_max, r.assertion_status, r.basis,
+               coalesce(r.filing_date, r.start_date), r.record_id
+        FROM relationships r WHERE r.subject_entity_id = ?
+        ORDER BY 10 DESC NULLS LAST LIMIT {int(max_roles)}
+        """,
+        [entity_id, entity_id],
+    ).fetchall()
+    roles = []
+    for d, itype, other, is_lic, title, lo, hi, status, basis, date, rec in rels:
+        if is_lic:
+            cs = con.execute(
+                "SELECT call_sign FROM licenses WHERE license_id = ?", [other]
+            ).fetchone()
+            other_name = f"license {cs[0] if cs and cs[0] else other}"
+        else:
+            other_name = _display_name(con, other)
+        roles.append(Role(itype, d, other_name, other, title, _share(lo, hi), status, basis,
+                          str(date) if date else None, rec))  # fmt: skip
+
+    lic_rows = con.execute(
+        "SELECT l.call_sign, l.radio_service, l.status FROM relationships r "
+        "JOIN licenses l ON l.license_id = r.subject_license_id "
+        "WHERE r.interested_party_id = ? AND r.interest_type = 'license_holder' "
+        "ORDER BY l.grant_date DESC NULLS LAST",
+        [entity_id],
+    ).fetchall()
+
+    cands = []
+    if candidates:
+        cands = _candidates(con, entity_id)
+
+    flags = []
+    if con.execute("SELECT 1 FROM frn_name_conflicts WHERE entity_id = ?", [entity_id]).fetchone():
+        flags.append("carries unrelated names in FCC records (renamed, or one FRN used for "
+                     "several organizations)")  # fmt: skip
+    return Description(
+        entity_id=entity_id,
+        entity_type=row[0],
+        kind=_kind(con, entity_id),
+        names=names,
+        identifiers=idents,
+        location=location,
+        roles=roles,
+        licenses=lic_rows[:5],
+        license_count=len(lic_rows),
+        candidates=cands,
+        flags=flags,
+    )
+
+
+def _candidates(con, entity_id: str) -> list[Candidate]:
+    from teleownermap.matching.run import UNVERIFIED_THRESHOLD  # imports Splink; only here
+
+    reviews = dict(con.execute("""
+        SELECT target_id, status FROM reviews WHERE target_type = 'match'
+        QUALIFY row_number() OVER (PARTITION BY target_id ORDER BY created_at DESC) = 1
+    """).fetchall())  # fmt: skip
+    cands = []
+    for match_id, other, score, rank in con.execute(
+        "SELECT match_id, entity_b, score, rank FROM match_links WHERE entity_a = ? "
+        "ORDER BY rank NULLS LAST, score DESC LIMIT 5",
+        [entity_id],
+    ).fetchall():
+        review = reviews.get(match_id)
+        if review == "confirmed":
+            label = "confirmed by user"
+        elif review == "rejected":
+            label = "rejected by user"
+        elif rank == 1 and score >= UNVERIFIED_THRESHOLD:
+            label = f"{UNVERIFIED_LABEL} (counts as same in the unverified view)"
+        else:
+            label = "candidate only (below the unverified-view threshold)"
+        cands.append(Candidate(other, _display_name(con, other), score, rank, label))
+    return cands
+
+
+def main(argv: list[str] | None = None) -> None:
+    """Command line: python -m teleownermap.api find|person|describe QUERY."""
+    import argparse
+
+    ap = argparse.ArgumentParser(
+        prog="python -m teleownermap.api",
+        description="Search the local database (read-only).",
+    )
+    ap.add_argument("--db", default=str(DEFAULT_DB), help="database path")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name, help_ in (("find", "companies and other parties by name, FRN, LEI or RMD number"),
+                        ("person", "people by name")):  # fmt: skip
+        p = sub.add_parser(name, help=help_)
+        p.add_argument("query", nargs="+")
+        p.add_argument("--limit", type=int, default=25)
+    p = sub.add_parser("describe", help="everything the data says about one entity ID")
+    p.add_argument("entity_id")
+    p.add_argument("--max-roles", type=int, default=50)
+    args = ap.parse_args(argv)
+
+    con = open_db(args.db)
+    if args.cmd == "describe":
+        try:
+            print(describe(con, args.entity_id, max_roles=args.max_roles))
+        except KeyError as e:
+            raise SystemExit(e.args[0]) from None
+        return
+    search = find_entity if args.cmd == "find" else find_person
+    hits = search(con, " ".join(args.query), limit=args.limit)
+    if not hits:
+        print("No matches.")
+    for h in hits:
+        print(h, end="\n\n")
+
+
+if __name__ == "__main__":
+    main()

@@ -9,10 +9,13 @@ so subsidiaries, former names and known major shareholders look like outsiders. 
   control's parent name. New ones are added to ground_truth/negative_control_known_parties.csv;
   existing answers are kept.
 - `walk` (default): shows each unlabeled owner with everything needed to answer one question,
-  and saves the answer right away.
+  and saves the answer right away. (Paused 2026-11-30: labels are now drafted under the
+  user's six rules in docs/decisions.md and checked with `check`.)
+- `check`: shows each drafted, unchecked label with its rule, cited source and quote, and
+  records whether the user confirms it (`verified`) or rejects it (label cleared, reason kept).
 
     python -m teleownermap.known_parties build
-    python -m teleownermap.known_parties
+    python -m teleownermap.known_parties check
 """
 
 from __future__ import annotations
@@ -30,11 +33,22 @@ import duckdb
 
 from teleownermap.exhibits import RULE
 from teleownermap.frn_check import newest_form602_parties, parent_named
-from teleownermap.negative_controls import CONTROLS, DEFAULT_DB, FRNS, OUT, ROOT
+from teleownermap.negative_controls import CONTROLS, DEFAULT_DB, FRNS, OUT, ROOT, frn_parents
 
 PARTIES = ROOT / "ground_truth" / "negative_control_known_parties.csv"
 THRESHOLD = 10.0  # percent; FCC's Form 602 disclosure threshold
-FIELDS = ["control_id", "owner", "owner_id", "role", "source", "note", "verified"]
+FIELDS = [
+    "control_id",
+    "owner",
+    "owner_id",
+    "role",
+    "rule",
+    "source",
+    "quote",
+    "note",
+    "drafted",
+    "verified",
+]
 ROLES = {
     "f": ("family", "part of the parent's corporate family (a subsidiary, the parent "
                     "itself, or a former name of either)"),
@@ -44,6 +58,14 @@ ROLES = {
     "u": ("outsider", "a real outsider with no public explanation (a true false alarm)"),
     "e": ("data_error", "not a real owner: the data or the tool got it wrong (e.g. an officer "
                         "or trustee listed as a holder, or two different parties mixed up)"),
+}  # fmt: skip
+# Labels added with the rules of 2026-11-30 (docs/decisions.md); drafted, then user-checked.
+MEANINGS = {role: meaning for role, meaning in ROLES.values()} | {
+    "stale_filing": "named only in a filing made before the parent bought the company; no "
+                    "newer filing replaced it (rule 1: counts as a false alarm, reported by cause)",
+    "wrong_frn": "the alarm shows the FRN belongs to a different company than the control "
+                 "(rule 5: remove the FRN from the negative-control list and rerun)",
+    "unresolved": "no rule clearly fits; counted in the upper bound",
 }  # fmt: skip
 VIEWS = {"documented": "documented", "named_upstream": "named-upstream"}
 OWNER = re.compile(r"\n  - ([^\n]*?) \(`([^`]*)`\): ([\d.]+)%(?:–([\d.]+)%)?")
@@ -65,7 +87,8 @@ class Candidate:
     sightings: list[Sighting] = field(default_factory=list)
 
 
-def candidates(report: str, parents: dict[str, str]) -> list[Candidate]:
+def candidates(report: str, parents: dict[str, str],
+               frn_parents: dict[str, str] | None = None) -> list[Candidate]:  # fmt: skip
     """Owners above THRESHOLD in the documented or named-upstream view whose name doesn't
     contain their control's parent name, grouped by (control, owner)."""
     details = report.split("\n## Details", 1)[1]
@@ -80,7 +103,8 @@ def candidates(report: str, parents: dict[str, str]) -> list[Candidate]:
             for o in OWNER.finditer(block):
                 name, oid, low, high = o.group(1), o.group(2), o.group(3), o.group(4)
                 top = float(high or low)
-                if top <= THRESHOLD or parent_named(parents.get(cid, ""), [name]):
+                parent = (frn_parents or {}).get(frn) or parents.get(cid, "")
+                if top <= THRESHOLD or parent_named(parent, [name]):
                     continue
                 c = found.setdefault((cid, oid), Candidate(cid, name, oid))
                 share = f"{low}%–{high}%" if high else f"{low}%"
@@ -92,7 +116,7 @@ def read_parties(path: Path = PARTIES) -> list[dict[str, str]]:
     if not path.exists():
         return []
     with path.open(newline="") as f:
-        return list(csv.DictReader(f))
+        return [{k: r.get(k) or "" for k in FIELDS} for r in csv.DictReader(f)]
 
 
 def write_parties(rows: list[dict[str, str]], path: Path = PARTIES) -> None:
@@ -108,10 +132,10 @@ def build(report: Path = OUT, controls: Path = CONTROLS, path: Path = PARTIES) -
         parents = {r["control_id"]: r["expected_top_parent"] for r in csv.DictReader(f)}
     rows = read_parties(path)
     have = {(r["control_id"], r["owner_id"]) for r in rows}
-    new = [c for c in candidates(report.read_text(), parents)
+    new = [c for c in candidates(report.read_text(), parents, frn_parents())
            if (c.control_id, c.owner_id) not in have]  # fmt: skip
-    rows += [dict(control_id=c.control_id, owner=c.owner, owner_id=c.owner_id, role="",
-                  source="", note="", verified="") for c in new]  # fmt: skip
+    rows += [{**dict.fromkeys(FIELDS, ""), "control_id": c.control_id, "owner": c.owner,
+              "owner_id": c.owner_id} for c in new]  # fmt: skip
     write_parties(rows, path)
     return len(new)
 
@@ -186,7 +210,8 @@ def walk(con, path: Path = PARTIES, report: Path = OUT, controls: Path = CONTROL
     with frns.open(newline="") as f:
         licensees = {r["frn"]: r["licensee_names"].split(" | ")[0] for r in csv.DictReader(f)}
     parents = {k: v["expected_top_parent"] for k, v in by_id.items()}
-    cands = {(c.control_id, c.owner_id): c for c in candidates(report.read_text(), parents)}
+    cands = {(c.control_id, c.owner_id): c
+             for c in candidates(report.read_text(), parents, frn_parents(frns))}  # fmt: skip
     print("Loading each owner's own Form 602 from the database...", flush=True)
     owner_frns = [r["owner_id"].removeprefix("frn:") for r in todo]
     info = newest_form602_parties(con, owner_frns) if con is not None else {}
@@ -224,14 +249,77 @@ def walk(con, path: Path = PARTIES, report: Path = OUT, controls: Path = CONTROL
     print(f"\n{RULE}\n  Done.\n{RULE}")
 
 
+def check(path: Path = PARTIES, controls: Path = CONTROLS, ask=input) -> None:
+    """Show each drafted, unchecked label and record the user's verdict."""
+    rows = read_parties(path)
+    todo = [r for r in rows if r["drafted"] and r["role"] and not r["verified"]]
+    if not todo:
+        print("No drafted labels waiting to be checked.")
+        return
+    with controls.open(newline="") as f:
+        parents = {r["control_id"]: r["expected_top_parent"] for r in csv.DictReader(f)}
+    print(f"\n{len(todo)} drafted labels to check. For each: open the source, find the quote, "
+          "and say whether it supports the label.")  # fmt: skip
+    for n, row in enumerate(todo, 1):
+        parent = parents.get(row["control_id"], "?")
+        print(f"\n\n{RULE}\n  LABEL {n} of {len(todo)}:  {row['owner']}  "
+              f"(control {row['control_id']}: {parent})\n{RULE}")  # fmt: skip
+        print(f"\n  Drafted label: {row['role']}  (rule {row['rule'] or '-'})")
+        print(_wrap(MEANINGS.get(row["role"], ""), "    "))
+        if row["note"]:
+            print("\n  Why:")
+            print(_wrap(row["note"], "    "))
+        print("\n  Source (open it):")
+        for src in row["source"].split(" ; "):
+            url, _, label = src.partition(" ")
+            if url.startswith("http"):  # keep the link on one line so it stays clickable
+                print(f"    - {url}")
+                if label:
+                    print(_wrap(label, "      "))
+            else:
+                print(_wrap(src, "    - ", "      "))
+        if row["quote"]:
+            print("\n  Quote to find there:")
+            for q in row["quote"].split(" ; "):
+                print(_wrap(f'"{q}"', "    - ", "      "))
+        print("\n    y  the source supports this label     n  it doesn't (you'll say why)")
+        print("    s  skip for now                         q  quit (answers so far are saved)\n")
+        while True:
+            try:
+                answer = ask("  Your answer (y/n/s/q): ").strip().lower()
+            except EOFError:
+                answer = "q"
+            if answer in ("y", "n", "s", "q"):
+                break
+        if answer == "q":
+            print("\nStopped. Rerun later; checked labels won't show again.")
+            return
+        if answer == "s":
+            continue
+        today = dt.date.today().isoformat()
+        if answer == "y":
+            row["verified"] = f"user {today}"
+        else:
+            why = ask("  What's wrong? ").strip()
+            row["note"] = f"{row['note']} | rejected by user {today}: {why}".strip(" |")
+            row["role"] = "unresolved"
+            row["verified"] = f"user {today} (drafted label rejected)"
+        write_parties(rows, path)
+        print("  Saved.")
+    print(f"\n{RULE}\n  Done.\n{RULE}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Label owners that trigger negative-control "
                                                  "alarms.")  # fmt: skip
-    parser.add_argument("command", nargs="?", default="walk", choices=["walk", "build"])
+    parser.add_argument("command", nargs="?", default="walk", choices=["walk", "build", "check"])
     parser.add_argument("--db", type=Path, default=DEFAULT_DB)
     args = parser.parse_args()
     if args.command == "build":
         print(f"Added {build()} owners to {PARTIES}.")
+        return
+    if args.command == "check":
+        check()
         return
     if not sys.stdin.isatty():
         print("(reading answers from piped input)")

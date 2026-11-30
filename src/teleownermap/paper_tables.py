@@ -25,7 +25,7 @@ import duckdb
 
 from teleownermap import ground_truth as gt
 from teleownermap.known_parties import PARTIES, THRESHOLD, candidates, read_parties
-from teleownermap.negative_controls import CONTROLS, DEFAULT_DB, ROOT
+from teleownermap.negative_controls import CONTROLS, DEFAULT_DB, ROOT, frn_parents
 
 RESULTS = ROOT / "results"
 OUT_MD = RESULTS / "paper_tables.md"
@@ -164,9 +164,13 @@ def negative_controls(text: str, controls: Path = CONTROLS) -> Table:
     with controls.open(newline="") as f:
         parents = {r["control_id"]: r["expected_top_parent"] for r in csv.DictReader(f)}
     agg: dict[str, Counter] = defaultdict(Counter)
+    overrides: dict[str, Counter] = defaultdict(Counter)
+    by_frn = frn_parents()
     for r in rows:
         a = agg[r[col["Control"]]]
         a["frns"] += 1
+        if r[col["FRN"]] in by_frn:
+            overrides[r[col["Control"]]][by_frn[r[col["FRN"]]]] += 1
         a["active"] += r[col["Activity"]] == "active"
         a["walk"] += r[col["Parent reached"]] == "yes"
         a["named"] += r[col["Parent named upstream"]] == "yes"
@@ -177,7 +181,11 @@ def negative_controls(text: str, controls: Path = CONTROLS) -> Table:
     for cid in sorted(agg, key=int):
         a = agg[cid]
         total += a
-        out.append([cid, parents.get(cid, "?"), f"{a['frns']} ({a['active']})", str(a["walk"]),
+        label = parents.get(cid, "?")
+        if overrides[cid]:
+            now = "; ".join(f"{p} ×{n}" for p, n in overrides[cid].most_common())
+            label = f"{label} (as of snapshot: {now})"
+        out.append([cid, label, f"{a['frns']} ({a['active']})", str(a["walk"]),
                     str(a["named"]), str(a["nu"]), f"{a['od']} / {a['on']}"])  # fmt: skip
     t = total
     out.append(["", "All", f"{t['frns']} ({t['active']})", str(t["walk"]),
@@ -188,8 +196,11 @@ def negative_controls(text: str, controls: Path = CONTROLS) -> Table:
         ["Control", "Expected parent", "FRNs (active)", "Reached, documented walk",
          "Named upstream", "Reached, named-upstream view", "Over-allocated (doc. / named)"],
         out,
-        ["Snapshot 2026-10-25; 90 user-verified FRNs. Controls 9 (Altice), 14 (Cogent) and "
-         "17 (Leap/Cingular) have no FRNs run. Reached = the walk ends at the parent; named "
+        [f"Snapshot 2026-10-25; {t['frns']} user-verified FRNs. Controls 9 (Altice), "
+         "14 (Cogent) and "
+         "17 (Leap/Cingular) have no FRNs run. Where a unit changed hands after the answer key "
+         "was written, the FRN is scored against its owner at the snapshot (sources in "
+         "ground_truth/negative_control_frns.csv). Reached = the walk ends at the parent; named "
          "upstream = a Form 602 names the parent as an indirect holder (not counted as "
          "ownership in the documented view)."],
         wide=True,
@@ -200,7 +211,7 @@ def alarms(text: str, con: duckdb.DuckDBPyConnection | None, controls: Path = CO
            parties: Path = PARTIES) -> Table:  # fmt: skip
     with controls.open(newline="") as f:
         parents = {r["control_id"]: r["expected_top_parent"] for r in csv.DictReader(f)}
-    cands = candidates(text, parents)
+    cands = candidates(text, parents, frn_parents())
     types: dict[str, str] = {}
     if con is not None:
         ids = sorted({c.owner_id for c in cands})

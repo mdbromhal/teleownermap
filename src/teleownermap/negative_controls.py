@@ -74,6 +74,14 @@ def control_parents(controls: Path = CONTROLS) -> dict[str, str]:
         return {r["control_id"]: r["expected_top_parent"] for r in csv.DictReader(f)}
 
 
+def frn_parents(frns: Path = FRNS) -> dict[str, str]:
+    """FRN -> expected top parent where the FRN table overrides its control's answer (e.g. a
+    unit sold after the answer key was written; `parent_source` gives the evidence)."""
+    with frns.open(newline="") as f:
+        return {r["frn"]: r["expected_top_parent"] for r in csv.DictReader(f)
+                if r["frn"] and r.get("expected_top_parent")}  # fmt: skip
+
+
 def load(include: set[str], controls: Path = CONTROLS, frns: Path = FRNS) -> list[ControlFrn]:
     parents = control_parents(controls)
     out = []
@@ -84,7 +92,7 @@ def load(include: set[str], controls: Path = CONTROLS, frns: Path = FRNS) -> lis
                     r["control_id"],
                     r["frn"],
                     r["licensee_names"],
-                    parents.get(r["control_id"], ""),
+                    r.get("expected_top_parent") or parents.get(r["control_id"], ""),
                     r["draft_include"],
                     r.get("verified", ""),
                     int(r.get("active_licenses") or 0) if "active_licenses" in r else 1,

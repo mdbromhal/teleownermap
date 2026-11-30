@@ -12,6 +12,10 @@ Three views (docs/decisions.md):
   are scaled down together (flagged as over-allocated): documented holders' ranges then
   widen downward. A named party that already has a documented equity link into the same
   company isn't added again, so a documented share is never widened by its own party.
+  A Form 602 names one stake at every level (e.g. NTT DoCoMo and its parent NTT, each up to
+  16%, for one ~16% stake), so a named link Y -> C is dropped when Y already reaches C
+  through another owner of C in the walk and those other routes can carry at least Y's
+  stated share; when they can carry less (dropping would undercount Y), the link is kept.
 
 Form 602 filing types (docs/decisions.md, 2026-11-23): FCC's ownership file holds "C"
 (Current Filing) and "P" (Proposed Filing: ownership after a pending transaction). In every
@@ -49,6 +53,7 @@ UNVERIFIED_LABEL = "Possible match, unverified"
 NAMED_LABEL = "Modeled: Form 602 named upstream party, 0 up to stated share"
 WALKED = ("equity", "control", "nominee")
 NAMED_TYPES = ("named_indirect_holder", "named_holding")
+FLOWS = ("equity", "nominee")  # links that carry ownership share
 PROPOSED_LABEL = "Proposed: from a Form 602 proposed (P) filing; the deal may not have closed"
 
 
@@ -255,6 +260,8 @@ def load_graph(
                 if stake.owner not in seen:
                     seen.add(stake.owner)
                     queue.append(stake.owner)
+    if view == "named_upstream":
+        graph.stakes = drop_repeated_named(graph.stakes, graph.notes)
     for s in graph.stakes:  # owners never walked from (e.g. the max_nodes cut) still get types
         if s.owner not in graph.entity_types:
             row = con.execute("SELECT entity_type FROM entities WHERE entity_id = ?",
@@ -294,6 +301,70 @@ def _named_stakes(con, records: list[str], node: str, node_of: dict[str, str],
         out.append(Stake(owner, node, 0.0, hi, graph="equity", rel_ids=(rel_id,),
                          notes=tuple(notes)))  # fmt: skip
     return out
+
+
+def _is_named(s: Stake) -> bool:
+    return any(NAMED_LABEL in n for n in s.notes)
+
+
+def _reach_ub(by_owned: dict[str, list[Stake]], holder: str, target: str,
+              skip: Stake) -> tuple[float, bool]:  # fmt: skip
+    """Upper bound on the share of `target` that `holder` holds through the walked links,
+    not using `skip`: the sum over target's owners of their stated maximum times holder's
+    bound on that owner (capped at 100%). Also returns whether any route exists."""
+    memo: dict[str, tuple[float, bool]] = {}
+    on_path: set[str] = set()
+
+    def ub(node: str) -> tuple[float, bool]:
+        if node == holder:
+            return 1.0, True
+        if node in memo:
+            return memo[node]
+        if node in on_path:  # ownership loop: no extra share through it
+            return 0.0, False
+        on_path.add(node)
+        total, found = 0.0, False
+        for s in by_owned.get(node, ()):
+            if s is skip:
+                continue
+            share, route = ub(s.owner)
+            if route:
+                total, found = total + s.hi * share, True
+        on_path.discard(node)
+        memo[node] = (min(total, 1.0), found)
+        return memo[node]
+
+    return ub(target)
+
+
+def drop_repeated_named(stakes: list[Stake], notes: list[str]) -> list[Stake]:
+    """Drop named (modeled) links that repeat a stake already counted through another route
+    (decisions.md, 2026-11-30). A named link Y -> C is dropped when Y reaches C through some
+    other owner of C and the bound on those routes is at least the link's stated share;
+    otherwise it is kept (with a note when another route exists), so Y is never cut below
+    what its filing states. Links are checked in order, each against the links still kept."""
+    kept = list(stakes)
+    by_owned: dict[str, list[Stake]] = {}
+    for s in kept:
+        if s.graph in FLOWS:
+            by_owned.setdefault(s.owned, []).append(s)
+    for s in stakes:
+        if s.graph != "equity" or not _is_named(s):
+            continue
+        bound, route = _reach_ub(by_owned, s.owner, s.owned, s)
+        if not route:
+            continue
+        rid = s.rel_ids[0] if s.rel_ids else f"{s.owner}->{s.owned}"
+        if bound + 1e-9 >= s.hi:
+            kept.remove(s)
+            by_owned[s.owned].remove(s)
+            notes.append(f"{rid}: named link dropped, same stake as another route "
+                         f"(up to {bound:.0%} of {s.owned} through other owners)")  # fmt: skip
+        else:
+            notes.append(f"{rid}: named link kept although another route exists: that "
+                         f"route carries at most {bound:.0%} of the stated {s.hi:.0%}, so "
+                         "dropping it would undercount")  # fmt: skip
+    return kept
 
 
 # -- timing evidence for linked pairs ---------------------------------------------------

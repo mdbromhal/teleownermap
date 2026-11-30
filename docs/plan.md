@@ -34,7 +34,7 @@ Deadlines: full paper draft due **Dec 1, 2026**; final paper (plus current tool 
 - [x] Graph judgment calls accepted; control reach searches the whole ownership chain
 - [x] User OK on the "backed by its owners' equity" rule for control without equity
 - [x] Verify DISH, CITIC Telecom International and CITIC Limited were publicly traded at the snapshot dates (all three yes; 12 quotes verified by user 2026-11-30 with `scripts/check_listing_quotes.py`; sources in `ground_truth/cases.md` P4/P9)
-- [ ] Later: source the other publicly-traded flags in `ground_truth/graphs/cases.csv`, China Mobile Limited (P6), China Telecom Corporation Limited (P7) and China Unicom (Hong Kong) Limited (P8), at their snapshot dates: Claude gathers filing quotes, extends `scripts/check_listing_quotes.py` (or a sibling script) so the user checks them one at a time, then notes the sources in `cases.md` and drops the "(open)" in ASSUMPTIONS.md if all flags are sourced
+- [ ] Later (quotes gathered 2026-11-30; user: run `scripts/check_listing_quotes.py`, 17 P6–P8 quotes): source the other publicly-traded flags in `ground_truth/graphs/cases.csv`, China Mobile Limited (P6), China Telecom Corporation Limited (P7) and China Unicom (Hong Kong) Limited (P8), at their snapshot dates: Claude gathers filing quotes, extends `scripts/check_listing_quotes.py` (or a sibling script) so the user checks them one at a time, then notes the sources in `cases.md` and drops the "(open)" in ASSUMPTIONS.md if all flags are sourced
 - [x] P3 status labels confirmed (rows 1–4, 7–9 stated; 5, 6, 10 alleged)
 - [x] P2 rows 9–11 confirmed "alleged"
 - [x] P7 row 2 reworded: fn. 423 cites the Executive Branch Recommendation re CTA at 33
@@ -136,6 +136,13 @@ User-friendly deliverables (web app may slip past the deadline):
 Paper:
 - [ ] Update Methods (from `methodology.md`) and write Results (user has been writing throughout)
 - [ ] Limitations and AI-use disclosure (include: stale FCC ownership filings after acquisitions and the possible `a_aatc` flag; answer-key corrections caught by the tool, e.g. Apollo/Brightspeed, Searchlight/Consolidated, Verizon–Frontier; alarm labels drafted by Claude under user-set rules and checked in full by the user; one labeler)
+  - [ ] Drafts to finish (Claude, 2026-11-30): `docs/paper_limitations_ai_draft.md`, `docs/paper_ethics_draft.md`; fill each `[USER: …]` placeholder (double-counting wording, AI tools used, IRB/ethics need, dual-use judgment, alarm wording draft vs final, P6–P8 flags), delete `[src: …]` tags, recheck numbers after `metric-fixes` merges
+  - [ ] Results: write from `docs/paper_results_pointers.md` (regenerate `paper_tables` first; alarm and over-allocation numbers change after the labeling and the `metric-fixes` merge)
+  - [ ] Related Work: adapt the STIR/SHAKEN paragraph in `docs/related_work_stir_shaken.md`; check whether the paper is from the advisor's group
+- [ ] Merge `metric-fixes` after the alarm labeling: expect append-only conflicts at the ends of `docs/plan.md`, `docs/decisions.md`, `docs/methodology.md` (keep both sides); then rerun `paper_tables`
+- [ ] Library API: add `ownership(entity_id, snapshot)` wrapping `from_db.analyze_entity` once `metric-fixes` is merged (search and `describe` are built)
+- [ ] User: P6–P8 publicly-traded quotes (17 in `scripts/check_listing_quotes.py`; research notes with 9 more quotes in gitignored `ground_truth/sources/listing_quotes_p6_p8/`); then Claude notes the sources in `cases.md` and updates ASSUMPTIONS.md's "(open)" on publicly-traded flags
+- [ ] README: remove the stray `test` line under the title
 
 ## Buffer + submission — Nov 29–Dec 7 (draft due Dec 1; final due Dec 7, 17:00)
 - [ ] Spare week for anything that slipped
@@ -151,4 +158,5 @@ Paper:
 - [ ] Change-over-time analysis: metrics across a case's history (e.g. P7 before/after 2007, P9's 2008 CITIC transfer) instead of one snapshot date
 - [ ] OpenCorporates, state registries, ICIJ, national registries
 - [ ] Red-flag overlay, "most suspicious" ranking, BODS export, possible GitHub Pages site
+- [ ] Options from the STIR/SHAKEN paper (see `docs/related_work_stir_shaken.md`): show RMD STIR/SHAKEN implementation status next to ownership (column already ingested); add Service Provider Codes from the authors' public certificate set as "possibly same" links; note in the NANP coverage report that an OCN names the number holder, not necessarily the calling provider
 - [ ] Flag ownership statements filed before a completed transfer of control (using `a_aatc`), so stale filings show as possibly out of date (from alarm rule 1, 2026-11-30)

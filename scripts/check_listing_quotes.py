@@ -1,4 +1,4 @@
-"""Walk the user through checking the publicly-traded quotes for P4 (DISH) and P9 (CITIC).
+"""Walk the user through checking the publicly-traded quotes for P4 (DISH), P9 (CITIC) and P6-P8.
 
 Shows one quote at a time: what it supports, the document URL, the page to open, a short
 phrase to search for (Ctrl+F) and the exact quote expected. Answers:
@@ -29,6 +29,18 @@ DISH_10K = (
 CTI_RESULTS = "https://www1.hkexnews.hk/listedco/listconews/sehk/2022/0315/2022031500180.pdf"
 CL_RESULTS = "https://www1.hkexnews.hk/listedco/listconews/sehk/2022/0331/2022033101004.pdf"
 CL_CIRCULAR = "https://www1.hkexnews.hk/listedco/listconews/sehk/2022/0218/2022021800195.pdf"
+
+CM_AR = "https://www.hkexnews.hk/listedco/listconews/sehk/2019/0412/ltn20190412542.pdf"
+CM_20F = "https://www.sec.gov/Archives/edgar/data/1117795/000119312519123895/d657194d20f.htm"
+CM_6K = "https://www.sec.gov/Archives/edgar/data/1117795/000156459019032950/chl-6k_20190823.htm"
+CT_20F = "https://www.sec.gov/Archives/edgar/data/1191255/000119312521135257/d38433d20f.htm"
+CT_INT = "https://www1.hkexnews.hk/listedco/listconews/sehk/2021/0810/2021081000196.pdf"
+CT_6K = "https://www.sec.gov/Archives/edgar/data/1191255/000119312521269568/d146700d6k.htm"
+CT_6K2 = "https://www.sec.gov/Archives/edgar/data/1191255/000119312521305510/d211800d6k.htm"
+CT_15F = "https://www.sec.gov/Archives/edgar/data/1191255/000119312522053356/d581724d15f12b.htm"
+CU_20F = "https://www.sec.gov/Archives/edgar/data/1113866/000119312521124687/d53456d20f.htm"
+CU_INT = "https://www1.hkexnews.hk/listedco/listconews/sehk/2021/0907/2021090700474.pdf"
+CU_AR = "https://www1.hkexnews.hk/listedco/listconews/sehk/2022/0311/2022031100323.pdf"
 
 # (id, case, company, supports, document, url, page, search phrase, expected quote)
 QUOTES = [
@@ -175,6 +187,194 @@ QUOTES = [
         "approximately 58 per cent",
         "CITIC Group, itself a PRC entity, indirectly owns approximately 58 per cent. of CITIC "
         "Limited as at 30 June 2021.",
+    ),
+    # P6-P8 (added 2026-11-30)
+    (
+        "cm-1",
+        "P6",
+        "China Mobile Limited",
+        "listed on NYSE and HKEX since Oct 1997",
+        "China Mobile Annual Report 2018 (HKEXnews, 12 Apr 2019)",
+        CM_AR,
+        "PDF page 8",
+        "23 October 1997, respectively",
+        "The Company was listed on the New York Stock Exchange (“NYSE”) and The Stock Exchange of Hong Kong Limited (“HKEX” or the “Stock Exchange”) on 22 October 1997 and 23 October 1997, respectively.",
+    ),
+    (
+        "cm-5",
+        "P6",
+        "China Mobile Limited",
+        "listed on HKEX and NYSE, present tense (filed 29 Apr 2019, before the 2019-05-10 snapshot)",
+        "China Mobile Form 20-F for FY2018 (SEC)",
+        CM_20F,
+        "Item 4, The History and Development of the Company",
+        "Our ordinary shares are listed on the Hong Kong",
+        "Our ordinary shares are listed on the Hong Kong Stock Exchange, and our ADSs, each currently representing the right to receive five ordinary shares, are listed on the New York Stock Exchange.",
+    ),
+    (
+        "cm-6",
+        "P6",
+        "China Mobile Limited",
+        "HKEX stock code 941",
+        "China Mobile Form 20-F for FY2018 (SEC)",
+        CM_20F,
+        "Item 9, The Offer and Listing",
+        "under the stock code",
+        "Our shares were listed and commenced trading on the Hong Kong Stock Exchange on October 23, 1997 under the stock code “941”.",
+    ),
+    (
+        "cm-10",
+        "P6",
+        "China Mobile Limited",
+        "still listed after the snapshot (Aug 2019)",
+        "China Mobile Form 6-K with the 2019 Interim Report (SEC, 26 Aug 2019)",
+        CM_6K,
+        "Note 1, General Information",
+        "have been listed on The Stock Exchange",
+        "The shares of the Company have been listed on The Stock Exchange of Hong Kong Limited since 23 October 1997 and the American Depositary Shares of the Company have been listed on the New York Stock Exchange since 22 October 1997.",
+    ),
+    (
+        "cm-4",
+        "P6",
+        "China Mobile Limited",
+        "side finding: CMCC held ~72.72% (31 Dec 2018)",
+        "China Mobile Annual Report 2018",
+        CM_AR,
+        "PDF page 8 (also p. 44)",
+        "indirectly held approximately 72.72%",
+        "The Company’s ultimate controlling shareholder is China Mobile Communications Group Co., Ltd. (formerly known as China Mobile Communications Corporation, “CMCC”), which, as of 31 December 2018, indirectly held approximately 72.72% of the total number of issued shares of the Company. The remaining approximately 27.28% was held by public investors.",
+    ),
+    (
+        "ct-1",
+        "P7",
+        "China Telecom Corporation Limited",
+        "H shares listed on SEHK",
+        "China Telecom Form 20-F for FY2020 (SEC, 28 Apr 2021)",
+        CT_20F,
+        "cover page",
+        "H shares are ordinary shares",
+        "H shares are ordinary shares of the Company listed on The Stock Exchange of Hong Kong Limited.",
+    ),
+    (
+        "ct-3",
+        "P7",
+        "China Telecom Corporation Limited",
+        "HKEX stock code 728 (Aug 2021, before the 2021-10-26 snapshot)",
+        "China Telecom 2021 interim results announcement (HKEXnews, 10 Aug 2021)",
+        CT_INT,
+        "PDF page 1",
+        "Stock Code: 728",
+        "(Stock Code: 728)",
+    ),
+    (
+        "ct-4",
+        "P7",
+        "China Telecom Corporation Limited",
+        "NYSE ADSs (CHA) delisted 18 May 2021, before the snapshot",
+        "China Telecom 2021 interim results announcement",
+        CT_INT,
+        "PDF page 29",
+        "has taken effect on 18 May",
+        "(NYSE stock ticker: CHA, the “ADSs”) and that a Committee of the Board of Directors of the NYSE has affirmed the Determination. The delisting of the Company’s ADSs has taken effect on 18 May 2021.",
+    ),
+    (
+        "ct-5",
+        "P7",
+        "China Telecom Corporation Limited",
+        "H shares traded on SEHK, present tense (10 Sep 2021)",
+        "China Telecom Form 6-K with the ADS-termination announcement (SEC, 10 Sep 2021)",
+        CT_6K,
+        "announcement body",
+        "H shares are traded on",
+        "The Company’s H shares are traded on The Stock Exchange of Hong Kong Limited.",
+    ),
+    (
+        "ct-8",
+        "P7",
+        "China Telecom Corporation Limited",
+        "listed on SEHK since 2002 and through the 12 months before Feb 2022 (covers the snapshot)",
+        "China Telecom Form 15F (SEC, 25 Feb 2022)",
+        CT_15F,
+        "Item 3.B",
+        "at least the 12 months",
+        "The Company was initially listed on the SEHK on November 15, 2002. The Company has maintained the listing of its H shares on the SEHK for at least the 12 months preceding the filing of this Form 15F.",
+    ),
+    (
+        "ct-6",
+        "P7",
+        "China Telecom Corporation Limited",
+        "side finding: China Telecommunications Corporation ~62.70% (22 Oct 2021)",
+        "China Telecom Form 6-K with the Q3 2021 report (SEC, 22 Oct 2021)",
+        CT_6K2,
+        "section Implications of Hong Kong Listing Rules and Shanghai Listing Rules",
+        "approximately 62.70%",
+        "As of the date of this announcement, China Telecommunications Corporation is the Company’s controlling shareholder and holds approximately 62.70% of the issued share capital of the Company",
+    ),
+    (
+        "cu-1",
+        "P8",
+        "China Unicom (Hong Kong) Limited",
+        "HKSE stock code 762",
+        "China Unicom Form 20-F for FY2020 (SEC, 21 Apr 2021)",
+        CU_20F,
+        "Item 9, The Offer and Listing",
+        "under the stock code",
+        "Our ordinary shares are listed and traded on the HKSE under the stock code “762.”",
+    ),
+    (
+        "cu-4",
+        "P8",
+        "China Unicom (Hong Kong) Limited",
+        "listed on SEHK since 22 June 2000 (Sep 2021, before the 2022-01-27 snapshot)",
+        "China Unicom Interim Report 2021 (HKEXnews, 7 Sep 2021)",
+        CU_INT,
+        "PDF page 20",
+        "on 22 June 2000",
+        "The shares of the Company were listed on The Stock Exchange of Hong Kong Limited (“SEHK”) on 22 June 2000",
+    ),
+    (
+        "cu-4b",
+        "P8",
+        "China Unicom (Hong Kong) Limited",
+        'NYSE ADSs (CHU) delisted 18 May 2021, before the snapshot ("taken effective" is the filing\'s wording)',
+        "China Unicom Interim Report 2021",
+        CU_INT,
+        "PDF page 20",
+        "has taken effective on 18 May",
+        "The NYSE filed Form 25 with the United States Securities and Exchange Commission on 7 May 2021 and the delisting of the Company’s ADSs has taken effective on 18 May 2021.",
+    ),
+    (
+        "cu-5",
+        "P8",
+        "China Unicom (Hong Kong) Limited",
+        "shares listed on the SEHK Main Board, present tense",
+        "China Unicom Interim Report 2021",
+        CU_INT,
+        "PDF page 52",
+        "Main Board of The Stock Exchange",
+        "Investors who invest in the shares in the Company listed on the Main Board of The Stock Exchange of Hong Kong Limited through the Shanghai Stock Exchange or Shenzhen Stock Exchange",
+    ),
+    (
+        "cu-7",
+        "P8",
+        "China Unicom (Hong Kong) Limited",
+        "stock code 0762, after the snapshot (11 Mar 2022)",
+        "China Unicom 2021 Annual Results Announcement (HKEXnews)",
+        CU_AR,
+        "PDF page 1",
+        "Stock Code: 0762",
+        "(Stock Code: 0762) 2021 ANNUAL RESULTS ANNOUNCEMENT",
+    ),
+    (
+        "cu-6",
+        "P8",
+        "China Unicom (Hong Kong) Limited",
+        "side finding: Unicom Group BVI 26.41% direct (30 June 2021)",
+        "China Unicom Interim Report 2021",
+        CU_INT,
+        "PDF page 49",
+        "representing 26.41%",
+        "Unicom Group BVI holds 8,082,130,236 shares (representing 26.41% of the total issued shares) of the Company directly.",
     ),
 ]
 

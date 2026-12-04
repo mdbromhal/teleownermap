@@ -1,6 +1,6 @@
 # Methodology: current state
 
-A reference to the method as it stands (2026-12-03), organized by topic. For the dated history, including dead ends, see `docs/methodology.md`; for the reasons behind each choice, see `docs/decisions.md`. Numbers come from `results/`.
+A reference to the method as it stands (2026-12-04), organized by topic. For the dated history, including dead ends, see `docs/methodology.md`; for the reasons behind each choice, see `docs/decisions.md`. Numbers come from `results/`.
 
 ## 1. Ground truth
 
@@ -147,8 +147,10 @@ A reference to the method as it stands (2026-12-03), organized by topic. For the
 - Snapshot 2026-10-25; 88 FRNs.
 - Alarm = owner outside the expected parent with >10% (upper end of its range).
 - Six labeling rules set by the author: actual owner, family, known major holder (correct alarms); stale filing, tool data error, unresolved (false alarms); plus wrong FRN → removed.
+- Stale filing (rule 1, widened twice) = ownership from before the parent's purchase: a filing made before it, a later filing still describing the old stake, or a stake held through a company the parent later bought.
 - Labels drafted by AI with a cited source + quote; all checked by the author.
-- FRN = false alarm if any alarming owner is wrong.
+- Rate per FRN out of all 88: false alarm if any alarming owner is wrong, even alongside a correct one.
+- Two rates: as a user sees it, and without stale filings.
 - Results:
   - Parent recovered: documented 54/88 (61.4%), named-upstream 55/88 (62.5%).
   - False-alarm FRNs: documented 1 (1.1%), 0 without stale filings; named-upstream 22 (25.0%: 14 stale, 5 data error, 4 unresolved, overlapping), 9 (10.2%) without stale filings.

@@ -1,60 +1,99 @@
-# Pointers for writing Results (2026-11-30)
+# Notes: Results
 
-Bullet pointers, not prose: you write the section. Numbers come from `results/paper_tables.md` (generated 14:21 on 2026-11-30). **Before pasting any number, regenerate the tables** (`python -m teleownermap.paper_tables`): the alarm labeling and the double-counting fix will change the negative-control rows. Table labels (`tab:…`) match `results/paper_tables.tex`.
+Facts for writing Results (2026-12-04). One fact per bullet, each with its source. All numbers are final unless marked `[OPEN]`. Table labels match `results/paper_tables.tex`; figure captions are in `docs/paper_figures_notes.md`. Old pointers version (with suggested framing): git history.
 
-## Suggested order
+Order used here: data → matching → dev cases → planted → negative controls → RMD → NANP → held-out.
 
-Lead with what the data covers, then each evaluation in the order the Methods section introduces them.
+## 1. Data loaded (`tab:data`, `results/paper_tables.md`)
 
-1. Data (tab:data) → 2. Matching accuracy (tab:match) → 3. Development cases (tab:dev) → 4. Planted structures (tab:planted) → 5. Negative controls (tab:negctl, tab:alarms) → 6. How much RMD ownership is visible (tab:rmd)
+- FCC ULS bulk (snapshots 2026-10-24/25): 11,377,992 source records.
+- RMD export (2026-11-23): 11,612 filings.
+- GLEIF (2026-10-30): 3,479,309 entities staged; 9,581 promoted.
+- Form 602 exhibits: 45 pages, downloaded by hand.
+- Entities: 1,022,059 companies, 790,772 people, 13,171 governments, 35,888 unclassified; 225,267 licenses.
+- These are parties as named in filings, not distinct real-world organizations.
+- Statements: 17,338 equity links, 27,647 control links, 2,119,143 other relationships.
+- 34,652 stored "possibly same" match candidates.
 
-## 1. Data loaded (tab:data)
+## 2. Entity matching (`tab:match`, `results/match_eval.md`, fig. `match_precision`)
 
-- Scale in one sentence: 11.4M FCC source records, 11,612 RMD filings, 9,581 promoted GLEIF records out of 3.48M staged, 45 exhibit pages imported by hand.
-- The entity counts (1.02M companies, 791k people) are mostly parties named in individual filings, not distinct real-world organizations. Say so, or readers will read them as a census.
-- State plainly that the NANP import is in progress.
+- 206 hand-labeled pairs, one labeler, model scores hidden.
+- Rank-1 precision at ≥0.9: FCC↔FCC companies 100% (92–100%, n=44); FCC↔GLEIF 97% (85–99%, n=37); people 84% (62–94%, n=19).
+- Links at threshold: 7,182 / 2,563 / 223.
+- Same entity among candidates below 0.9: companies 92% (FCC) and 87% (GLEIF); people 41%.
+- Estimated same-entity pairs below threshold: ~9,025 (FCC companies), ~1,621 (GLEIF), ~24 (people).
+- So the unverified view catches under half of FCC company duplicates.
+- Intervals: 95% Wilson. Recall only relative to blocking candidates.
 
-## 2. Entity matching (tab:match)
+## 3. Development cases P3–P9 (`tab:dev`, `results/dev_cases.md`, fig. `dev_cases`)
 
-- Headline: companies 100% (FCC–FCC) and 97% (FCC–GLEIF) rank-1 precision at the 0.9 threshold; people 84%.
-- Always give the intervals and the labeled counts with the percentages. People rest on 19 labels (62–94%), so the 84% is soft.
-- The interesting finding is in the column "same entity among links below": 92% / 87% of the sampled candidates below 0.9 were still the same entity. The threshold is conservative, and the "unverified" view misses most true duplicates (~9,000 FCC pairs). This is a result, not just a limitation.
-- Recall is relative to blocking. Say it in the same sentence as any recall-like claim.
+- Disclosed (filings alone) vs full (verified ground truth), each at the case's own snapshot date.
+- Equity metrics (unknown, public, entropy, anonymity set, hops) identical in both views for all 14 licensees.
+- Difference only in control reach: full view adds Donald R. DePriest (P3), DISH Network Corp. (P4, both licensees), Gabelli entities (P5, all five).
+- P5: 100% unknown owner in both views; entropy 1.00 bit.
+- P4: 85% "public" = DISH's public shareholders (DISH listed; sourced), 15% unknown.
+- P6–P9: no difference between views.
+- P6: ranges (public 0–30%, entropy 0.00–0.88) come from a disputed 70–100% share.
+- P7: 70.9% unknown, 29.1% public, 1 controller.
+- P9: 66.4% public, 3.92 expected hops.
 
-## 3. Development cases P3–P9 (tab:dev)
+## 4. Planted structures (`tab:planted`, `results/planted.md`, fig. `planted`)
 
-- The core comparison is "disclosed" (filings alone) vs. "full" (verified ground truth). What makes the case is where the two differ.
-  - In P3, P4 and P5, ownership metrics are identical in both views, but the full view adds a controller: DePriest (P3), DISH (P4), Gabelli (P5). A pointer for your argument: hidden influence in these cases shows up as control, not equity.
-  - P5: 100% unknown owner in both views; the filings disclose nothing. Entropy 1.00 bit.
-  - P6–P9: no difference between views. The state-owned chains are disclosed; what's hidden is not the owner but the significance of the owner. This fits the advisor's "public records → ownership structure" framing.
-- P4's 85% "public" is DISH being publicly traded (now sourced, see `ground_truth/cases.md`). Explain that "public" means public shareholders, not unknown owners.
-- Ranges (P6: entropy 0.00–0.88) come from share ranges; one sentence on why a range is reported instead of a point.
+- 30 synthetic structures, each on its own synthetic licensee, in a marked DB copy.
+- All 30 behaved as expected in every view (0 differences).
+- Found: documented 12/12, unverified 18/18, named-upstream 17/17 (expected counts).
+- Named-only gap shells: found only in the named-upstream view (5/5).
+- Clue-only nominees: 0 found as owner; 3/3 shown as "shares contact details".
+- Secret nominees: 0/2 in every view, no clue left.
+- GLEIF parents: unverified matches found only in the unverified view (6/6); below-threshold never (0/2).
+- Tests correct behaviour, not real-world detection rates.
 
-## 4. Planted structures (tab:planted)
+## 5. Negative controls (`tab:negctl`, `tab:alarms`, `results/negative_controls.md`, `results/negative_control_scores.md`, fig. `negative_controls`)
 
-- 30 of 30 plants behaved as designed in every view. Present this as a check that the implementation is correct, not as a detection rate (Limitations already says so).
-- The informative rows:
-  - "named-only gap": found only in the named-upstream view (5/5), which is why that view exists.
-  - "clue-only nominees": 0 found as owner, 3/3 surfaced as "shares contact details". The tool shows the clue without inventing an owner.
-  - "secret nominees": missed by design, which shows the limit.
+**Parent recovery** (88 FRNs, 13 controls, snapshot 2026-10-25)
+- Documented equity walk reaches the parent for 1 of 88.
+- The parent is named as an upstream holder for 53 of 88.
+- Named-upstream view reaches the parent for 55 of 88 (62.5%).
+- Parent recovered (walk or named): documented 54 (61.4%), named-upstream 55 (62.5%).
+- Why the walk stops: intermediate holders file no Form 602 of their own (e.g. Cellco → GTE Wireless).
+- Over-allocated FRNs: documented 14, named-upstream 72.
 
-## 5. Negative controls (tab:negctl, tab:alarms)
+**Alarms** (owner outside the parent with >10%)
+- FRNs with an alarm: documented 18 (17 only correct alarms), named-upstream 46 (24 only correct).
+- False-alarm FRNs: documented 1 (1.1%), named-upstream 22 (25.0%).
+- Named-upstream causes (overlap): 14 stale filing, 5 data error (all Japan's Ministry of Finance), 4 unresolved, 0 unexplained outsiders.
+- 12 named-upstream false-alarm FRNs also carry a correct alarm.
+- Without stale filings: documented 0, named-upstream 9 (10.2%).
+- 40 alarming (control, owner) pairs: 19 actual owner, 13 stale filing, 4 known holder, 2 family, 1 data error, 1 unresolved.
+- 19 "actual owner" pairs = answer-key errors the tool caught (e.g. Apollo/Brightspeed, Searchlight/Consolidated, Liberty Latin America).
+- 35 distinct alarming owners: 24 people, 9 unclassified, 2 governments.
 
-- Parent recovery: the documented walk reaches the known parent for only 2 of 90 FRNs, but 54 name the parent as an upstream party, and the named-upstream view reaches 55. The main finding is that structured filings stop at intermediate companies and the parent appears only as a named upstream party.
-- Over-allocation: 15 FRNs in the documented view vs. 72 in named-upstream. The double-counting fix (branch `metric-fixes`, not merged yet) leaves these counts the same but lowers many share ceilings (e.g. Japan's Ministry of Finance 32% → 16%). Recheck after the merge.
-- Alarms: for the draft, report them as an unreviewed upper bound. Documented view: 21 of 90 FRNs. Named-upstream view: 49 of 90. Use the breakdown by owner type. After the fix merges: still 49 FRNs, but owners drop from 44 to 41 in the named-upstream view.
-- For the final paper, replace this with the rule-based labels and the breakdown by cause (stale filing / tool data error / unexplained outsider) per the 2026-11-30 decisions. The labeling session is producing those.
-- Watch your wording: a false alarm here means "the tool flags an owner a journalist would then have to rule out", not "the tool is wrong".
+**Answer-key changes before scoring**
+- 2 FRNs removed (belonged to CommNet Cellular, not ATN's Commnet Wireless).
+- Control 7 (Frontier) updated per FRN for sales closed before the snapshot: Verizon ×10, BCE ×1.
 
-## 6. RMD voice providers (tab:rmd)
+**Double-counting fix** (`methodology.md`, 2026-12-03)
+- 9,741 named links dropped, 112 kept (on 49 FRNs) to avoid undercounting.
 
-- The coverage headline: of 11,593 voice providers in the RMD, only 17.5% appear anywhere in FCC/GLEIF data, 6.2% have a documented owner, and 2.5% have a chain of 2+ hops.
-- Foreign providers: 13 of 2,194 (0.6%) appear in our data. A strong sentence for the motivation.
-- The sample of 200 providers with documented owners: 20% fully accounted, 33% partly, 46% with nothing accounted (in `results/rmd_coverage.md`, not in the table). Worth a sentence.
-- This ties to the STIR/SHAKEN paper's RMD counts (Related Work; see `docs/related_work_stir_shaken.md`).
+## 6. RMD voice providers (`tab:rmd`, `results/rmd_coverage.md`, fig. `rmd_coverage`)
 
-## Cross-cutting
+- 11,593 providers (RMD 2026-11-23; FCC ownership 2026-10-25).
+- Already in our DB 2,030 (17.5%); hold FCC licenses 622 (5.4%).
+- Any recorded owner 1,606 (13.9%); documented owner 723 (6.2%); documented chain ≥2 hops 286 (2.5%).
+- Foreign providers: 13 of 2,194 (0.6%) in our DB; 4 with a documented owner.
+- Sample of 200 with a documented owner: fully accounted 38 (19%), partly 66 (33%), nothing 96 (48%).
+- Shared contact phones: 564 numbers shared by 2,034 providers (max 129 on one number).
+- 1,584 providers' contact phones also appear in FCC bulk files.
+- 726 contact names shared by 2+ providers (2,412 providers); same name ≠ same person.
 
-- One sentence per table on what it shows before the numbers.
-- Every evaluation has a "what this does not show" counterpart in Limitations. Point there instead of hedging inside Results.
-- A figure would help: a disclosed vs. full chain diagram for one case (P4 or P9), or a bar chart for tab:rmd. `scripts/make_figures.py` exists for figures.
+## 7. NANP (`results/nanp_coverage.md`; staging file only)
+
+- 205,414 central office codes; 198,911 (96.8%) assigned; 142,900 (69.6%) pooled.
+- 2,946 OCN companies.
+- Exact cleaned-name links to FCC/RMD/GLEIF: 2,567 OCN companies (87.1%), holding 91.3% of assigned blocks.
+- All unverified; precision not measured.
+- Note: `tab:data` still says "import in progress" for NANP (true for the main DB).
+
+## 8. Held-out cases P1, P2, P10–P12
+
+- [OPEN: waits on Lane E's handoff (`results/case_study.md`, new held-out table).]

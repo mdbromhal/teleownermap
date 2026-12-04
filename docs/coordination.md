@@ -1,77 +1,101 @@
-# Coordination: four parallel Claude sessions (from 2026-12-03)
+# Coordination: four parallel Claude sessions
 
-The final paper is due **Mon Dec 7, 17:00**. Four Claude sessions work at the same time. **Every session reads this whole file before starting and again before editing any file outside its lane.**
+The final paper is due **Mon Dec 7, 17:00**. **Goal for Fri Dec 4: close out weeks 6, 7 and 8 of `docs/plan.md`.** Four Claude sessions work at the same time. **Every session reads this whole file before starting and again before editing any file outside its lane.**
 
 ## How to join
 
-1. Read this file, `docs/plan.md` (the "Paused — resume here" line and weeks 6–8), the last ~15 bullets of `docs/decisions.md` and `docs/methodology.md`.
-2. Claim the first lane whose **Owner** is `open`: change it to `session N (started <time>)`. Use a small Edit; if it fails because the file changed, re-read and pick again.
+1. Read this file, `docs/plan.md` (weeks 6–8), the last ~20 bullets of `docs/decisions.md` and `docs/methodology.md`.
+2. Round 2 lanes are pre-assigned to the session that did related work in round 1 (session N keeps its number). A fresh session with no memory of round 1: ask the user which session number you are.
 3. Work only in your lane's files. Need a change in another lane's file? Add it under **Requests** below and keep going with something else.
 
 ## Ground rules (all sessions)
 
 - **The user decides.** Working style is unchanged (see memory: collaborative planning). Any modeling or wording choice goes to the user in your own session, with a recommendation, before you build it. Log each decision the user makes in `docs/decisions.md` and finished work in `docs/methodology.md`.
+- **Paper text is bullets, not prose** (memory: paper drafts as bullets). The user writes their own sentences; AI is used on the paper only for figures and proofreading.
 - **Git: the user does it.** Never run commands that change git state. When something is ready, list the files under your lane's **Ready to commit** and give the user the command.
 - **Shared files** (`docs/plan.md`, `docs/decisions.md`, `docs/methodology.md`, `ASSUMPTIONS.md`): re-read right before editing, use small Edits (tick your own items, append bullets), and never rewrite or reorder the whole file.
-- **Database `data/teleownermap.duckdb` is read-only for everyone until Dec 7.** Several read-only connections at once are fine; one read-write connection locks out everyone else. Anything that must write goes to a separate file (Lane D).
-- **Heavy jobs** (negative-control rerun ~6–12 min, NANP import, matching): add a line under **Running now** before starting and remove it after. Only one heavy job at a time.
+- **Database `data/teleownermap.duckdb` is read-only for everyone until Dec 7.** Several read-only connections at once are fine; one read-write connection locks out everyone else. Anything that must write goes to a separate file (as NANP does: `data/nanp_staging.duckdb`).
+- **Heavy jobs** (negative-control rerun ~6 min, NANP import, matching): add a line under **Running now** before starting and remove it after. Only one heavy job at a time.
 - **Tests:** run `.venv/bin/pytest -q` and `.venv/bin/ruff check .` before calling work done. A failure in another lane's area goes under **Requests**; don't fix it yourself.
-- **Numbers in the paper come from `results/` files only.** If your work changes a number another lane relies on, say so under **Handoffs**.
+- **Numbers in the paper come from `results/` files only.** If your work changes a number another lane relies on, say so under **Handoffs**; Lane F then reruns `python scripts/make_result_figures.py`.
 
-## Lanes
+## Round 1 (2026-12-03) — done
 
-### Lane A — Negative-control scoring and alarm table
-**Owner:** session 1 (started 2026-12-03, this session)
-**Owns:** `src/teleownermap/negative_controls.py`, `src/teleownermap/known_parties.py`, `src/teleownermap/paper_tables.py`, `src/teleownermap/metrics/from_db.py`, their tests, `results/negative_controls.md`, `results/paper_tables.*`, `ground_truth/negative_control_*.csv`.
-1. Two-rate scoring with the known-parties labels (plan.md week 6, "NOT DONE: apply the known-parties labels…"): parent-recovery rate; false-alarm rate as a user sees it, broken down by cause (stale filing / tool data error / unexplained outsider / unresolved), plus a rate without stale filings; actual owners and family/known holders reported as answer-key corrections; report the 2 wrong-FRN removals and control 7's per-FRN key update.
-2. Refresh `tab:alarms` in `results/paper_tables.*` with the labeled breakdown.
-3. User: run `python -m teleownermap.known_parties check` for the two Malone rows (ctl 1 actual owner; ctl 4 unresolved, needs a rule decision on parent-bought-the-intermediary-before-snapshot).
-4. Self-owner tool error (CenturyTel of Postville, Frontier Communications of Indiana shown 100% owning themselves): measure read-only, bring options to the user, fix only if decided and time allows before Dec 6; otherwise it stays a data-error false alarm and a limitation.
-**Status:** items 1, 2, 4 done 2026-12-03 (self-owner fixed in `metrics/ownership.py`, reports rerun); item 3 done (ctl 4 stale filing by user decision; ctl 1 confirmed by the user 2026-12-03). Lane A complete.
-**Ready to commit:** `src/teleownermap/known_parties.py`, `src/teleownermap/paper_tables.py`, `src/teleownermap/metrics/ownership.py`, `tests/test_known_parties.py`, `tests/test_paper_tables.py`, `tests/test_ownership.py`, `results/negative_control_scores.md`, `results/negative_controls.md`, `results/rmd_coverage.md`, `results/paper_tables.*`, `ground_truth/negative_control_known_parties.csv` (+ Lane A's bullets in `docs/decisions.md`, `docs/methodology.md`, `docs/plan.md`)
+- **A (session 1):** negative-control scoring (`results/negative_control_scores.md`, `tab:alarms`), self-owner fix, Malone labels. Committed (c42cb77).
+- **B (session 2):** five results figures (`scripts/make_result_figures.py`), `api.ownership()`, README fix (committed 7b3362e); then figures on the dashboard and `docs/paper_figures_notes.md` (not yet committed).
+- **C (session 3):** Limitations/AI-use and Ethics drafts as bullets, `docs/methodology_current.md` (not yet committed).
+- **D (session 4):** NANP import into the staging DB, name matching, `results/nanp_coverage.md` (not yet committed; label sample still open). Full suite 245 passed on 2026-12-04.
+- **Numbers to use** (full handoff text in this file's git history, commit c42cb77):
+  - Negative controls (88 FRNs): false-alarm FRNs documented 1 (1.1%), 0 without stale filings; named-upstream 22 (25.0%: 14 stale, 5 data error, 4 unresolved, overlapping), 9 (10.2%) without stale; parent recovered 54 (61.4%) documented / 55 (62.5%) named-upstream; 40 alarming (control, owner) pairs; over-allocated 14 / 72. RMD completeness sample: fully accounted 38 (19%), nothing accounted 96 (48%).
+  - Double-counting fix on 88 FRNs: 9,741 named links dropped, 112 kept on 49 FRNs.
+  - NANP (staging file only): exact cleaned-name links for 2,567 of 2,946 OCN companies (87.1%), holding 91.3% of assigned number blocks, all unverified, precision not yet measured. `schema.py` gained `NANP_DDL` and `connect_nanp()` only; main-DB `DDL`/`connect()` unchanged.
 
-### Lane B — Results figures and library API
-**Owner:** session 2 (started 2026-12-03)
-**Owns:** `scripts/make_figures.py` (or a new `scripts/make_result_figures.py`), `results/figures/`, `src/teleownermap/api.py`, `tests/test_api.py`, `README.md`.
-1. Results figures for the paper (plan.md "NOT DONE: results figures"). Ask the user which figures first; candidates: dev-case metrics (`results/dev_cases.md`), planted-structure recovery (`results/planted.md`), match precision (`results/match_eval.md`), RMD coverage (`results/rmd_coverage.md`), negative-control outcomes. Read numbers from `results/` files, not the DB. The negative-control/alarm figure waits for Lane A's handoff.
-2. Library API: `ownership(entity_id, snapshot)` wrapping `from_db.analyze_entity` (call it; don't edit `from_db.py` — that's Lane A).
-3. README: remove the stray `test` line under the title.
-**Status:** all three items done 2026-12-03. Follow-ups done: figures regenerated after Lane A's 19:22 rerun; results figures on the dashboard with stale flags; caption notes in `docs/paper_figures_notes.md`. Rerun `python scripts/make_result_figures.py` whenever a results file changes.
-**Ready to commit:** `results/figures/` (regenerated), `dashboard/index.html`, `dashboard/serve.py`, `docs/paper_figures_notes.md` (+ Lane B's bullets in `docs/decisions.md`, `docs/methodology.md`, this file)
+## Round 2 lanes (2026-12-04)
 
-### Lane C — Paper text
-**Owner:** session 3 (started 2026-12-03)
-**Owns:** `docs/paper_limitations_ai_draft.md`, `docs/paper_ethics_draft.md`, `docs/paper_results_pointers.md`, `docs/related_work_stir_shaken.md`, any new `docs/paper_*.md`, `ground_truth/cases.md` (ask the user before editing).
-1. Finish the Limitations/AI-use and Ethics drafts: walk the user through each `[USER: …]` placeholder, delete `[src: …]` tags, recheck numbers against current `results/`. — **done 2026-12-03** (now bullet notes, per user; final lane A and lane D numbers in; 1 `[OPEN]` left: P6–P8, item 5).
-2. ~~Methods draft~~ → per user: `docs/methodology_current.md` (topic-organized reference of the current method; `methodology.md` stays the dated log) — **done 2026-12-03**. Other lanes: append finished work to `methodology.md` as before; lane C keeps `methodology_current.md` in sync.
-3. Related Work: adapt the STIR/SHAKEN paragraph; check whether that paper is from the advisor's group.
-4. List the slide/paper inconsistencies for the user ($113M vs $133M, "Afron", "O'Conner", "et. al.", Feamster attribution) with page refs.
-5. P6–P8 publicly-traded flags: once the user has run `scripts/check_listing_quotes.py`, note sources in `cases.md` (ask first) and update ASSUMPTIONS.md's "(open)".
-6. Last: Results text from `docs/paper_results_pointers.md`, after Lane A's handoff (alarm numbers change).
-**Ready to commit:** `docs/paper_limitations_ai_draft.md`, `docs/paper_ethics_draft.md`, `docs/methodology_current.md` (+ lane C bullets in `docs/decisions.md`)
+### Lane E — Held-out case-study reconstruction (week 6, last evaluation item)
+**Owner:** session 1
+**Owns:** new folder `ground_truth/graphs/held_out/` (P1, P2, P10–P12 graphs + its own `cases.csv`, so the development-case results stay untouched); `src/teleownermap/ground_truth.py` (extend only); new `src/teleownermap/case_study.py` + tests; new `results/case_study.md`; `src/teleownermap/paper_tables.py` (adds a held-out table) and `results/paper_tables.*`; `ground_truth/cases.md` (ask the user first; Lane G also adds to it).
+1. Scope with the user first (decision 2026-11-23: score as a hybrid, with numbers where bulk data + `a_aatc` can rebuild a case, walk-throughs from hand-built graphs for the rest). P1/P2 (U.S. Cellular designated entities) have FCC licensees; P10–P12 (Uzbek cases) have no FCC data.
+2. Build the held-out graphs from `cases.md` (the user verifies each hop against the primary document), then run disclosed vs full view (as for P3–P9) and, for P1/P2, what the tool finds from the bulk data alone with owner-revealing documents hidden.
+3. Write `results/case_study.md`, add a held-out table to `results/paper_tables.*`, hand off the numbers to Lanes F and G.
+**Status (2026-12-04):** scope decided; graphs, `case_study.py`, `results/case_study.md`, `tab:heldout` and `tab:heldout-tool` built (256 tests pass); waiting on the user's check of the graph encoding before handing off numbers.
+**Ready to commit:** — (after the user's check)
 
-### Lane D — NANP / OCN import (separate database)
-**Owner:** session 4 (started 2026-12-03)
-**Owns:** new `src/teleownermap/ingest/nanp.py` (+ CLI hook in `ingest/__main__.py`), new `tests/test_nanp*.py`, a new `results/nanp_coverage.md`, NANP sections of `docs/data_model.md` / `schema.py` / `docs/architecture.md` (append only; tell Lane A if `schema.py` changes).
-1. Resume the paused NANP import (plan.md "IN PROGRESS … NANP"; design decided 2026-11-23: one entity per OCN, number-block table, name matching to FCC/RMD/GLEIF, coverage report). Files: `data/snapshots/nanpa/2026-11-23/`.
-2. **Write to a separate file, e.g. `data/nanp_staging.duckdb`, never the main DB.** Name matching against FCC/RMD/GLEIF reads the main DB read-only.
-3. Do **not** rerun full matching or change any number the paper reports before Dec 7 unless the user says so; the paper reports NANP as in progress, so a coverage report is the realistic deliverable.
-**Ready to commit:** `src/teleownermap/ingest/nanp.py`, `src/teleownermap/ingest/__main__.py`, `src/teleownermap/matching/nanp.py`, `src/teleownermap/nanp_coverage.py`, `src/teleownermap/schema.py` (appended `NANP_DDL`/`connect_nanp` only; `DDL` and `connect()` unchanged), `tests/test_nanp.py`, `tests/test_nanp_match.py`, `results/nanp_coverage.md`, NANP sections of `docs/data_model.md` and `docs/architecture.md`, NANP bullets in `docs/decisions.md` and `docs/methodology.md`. Still open: label sample (being discussed with the user).
+### Lane F — Web app (week 7) and figures
+**Owner:** session 2 (claimed 2026-12-04)
+**Owns:** `src/teleownermap/api.py`, `tests/test_api.py`, `dashboard/` and/or a new `webapp/` folder, `scripts/make_result_figures.py`, `results/figures/`, `docs/paper_figures_notes.md`.
+1. Agree the minimum scope with the user first (decided: the web app may slip past the deadline; decided features: search, owner probabilities, evidence trail, "possible match, unverified" labels, toggle for unverified matches, Cytoscape.js graph view). Local, self-hosted, database read-only, built on `api.py`.
+2. Build it, with tests for the server side. Post the start command under **Handoffs** for Lane H (`SETUP.md`, Docker).
+3. Keep figures current: rerun `python scripts/make_result_figures.py` after any handoff that changes a results file (Lane E's held-out numbers may need a figure; ask the user).
+**Status:** item 1 scoped with the user; item 2 first version built 2026-12-04 (search, entity card, three-view owner probabilities, Cytoscape graph, evidence trail, token); item 3 figures current.
+**Ready to commit (round 2):** `webapp/` (app.py, static/index.html, app.js, app.css, vendor/cytoscape.min.js + LICENSE + README.txt), `src/teleownermap/api.py`, `tests/test_api.py`, `tests/test_webapp.py`, `pyproject.toml` (new `web` extra) (+ Lane F bullets in `docs/decisions.md`, `docs/methodology.md`, `docs/plan.md`)
+**Ready to commit (round 1 leftovers):** `results/figures/` (regenerated), `dashboard/index.html`, `dashboard/serve.py`, `docs/paper_figures_notes.md`
+
+### Lane G — Paper bullets and docs in sync (week 8)
+**Owner:** session 3 (claimed 2026-12-04)
+**Owns:** `docs/paper_*.md` (except `paper_figures_notes.md`), `docs/related_work_stir_shaken.md`, `docs/methodology_current.md`, `ASSUMPTIONS.md`.
+1. Close the 3 `[OPEN]` items in the Limitations draft with the final numbers above (Malone and self-owner are settled). — **done 2026-12-04** (double-count recount, alarm numbers and NANP coverage in; only P6–P8 left = item 6).
+2. Results bullets from `results/` (all tables and figures, final numbers), one fact per bullet with its source file. Held-out case results last, after Lane E's handoff. — **done 2026-12-04 except held-out** (`docs/paper_results_pointers.md` rewritten; §8 waits on Lane E).
+3. Related Work bullets: STIR/SHAKEN paper (and check whether it is from the advisor's group). — **done 2026-12-04** (`docs/related_work_stir_shaken.md` as bullets; advisor-group check dropped by the user).
+4. List slide/paper inconsistencies for the user with page refs ($113M vs $133M, "Afron", "O'Conner", "et. al.", Feamster attribution). — **done 2026-12-04** (`docs/paper_inconsistencies.md`).
+5. Bring `ASSUMPTIONS.md` and `methodology_current.md` up to date with the 2026-12-03/04 decisions (two-rate scoring, rule 1 widened twice, unclassified licensee walked like a company, NANP staging). — **done 2026-12-04** (lane F's four stale spots fixed, plus RMD/NANP sources and the stale C/P lines; new §5c negative controls).
+6. P6–P8 publicly-traded flags, once the user has run `scripts/check_listing_quotes.py`: note sources in `cases.md` (ask first; coordinate with Lane E, which is also adding to it) and update ASSUMPTIONS.md's "(open)".
+**Ready to commit (round 1 leftovers):** `docs/paper_limitations_ai_draft.md`, `docs/paper_ethics_draft.md`, `docs/methodology_current.md`
+**Ready to commit (round 2):** `docs/paper_results_pointers.md`, `docs/paper_limitations_ai_draft.md`, `docs/methodology_current.md`, `docs/related_work_stir_shaken.md`, `docs/paper_inconsistencies.md`, `ASSUMPTIONS.md`
+
+### Lane H — NANP finish, Docker and setup guide (weeks 6–7)
+**Owner:** session 4 (claimed 2026-12-04)
+**Owns:** NANP files (`src/teleownermap/ingest/nanp.py`, `src/teleownermap/matching/nanp.py`, `src/teleownermap/nanp_coverage.py`, `tests/test_nanp*.py`, `results/nanp_coverage.md`, NANP parts of `schema.py`, `docs/data_model.md`, `docs/architecture.md`); new `Dockerfile`, `docker-compose.yml`, `.dockerignore`; `SETUP.md`; `README.md`.
+1. ~~Finish NANP~~ done 2026-12-04: label sample moved to further work (user decision); NANP plan item ticked. No full matching rerun and no change to main-DB numbers before Dec 7.
+2. Docker one-command setup (decided: self-hosted only): builds the package, downloads and ingests data into a mounted volume, runs the web app (start command from Lane F). Agree with the user what the one command does, given ~20 GB of data and the download time. — decided 2026-12-04: two commands (one-time `docker compose run --rm setup`, then `docker compose up`), key in `./secrets/hmac.key`; compose file held until Lane F posts the web app start command.
+3. Update `SETUP.md` (draft from 2026-11-19, user still to review) and the README quick start: install, ingest (FCC, GLEIF, RMD, NANP), library search, web app, Docker. — **done 2026-12-04** (RMD and NANP loading, NANP matching, library lookups, all report commands, Lane F's stale spots fixed); Docker section waits for item 2.
+4. Optional, only if time allows on Dec 4–5 (user, 2026-12-04): phone-number lookup over the NANP staging file (`python -m teleownermap.matching.nanp lookup NPA-NXX…`: code holder plus unverified FCC/RMD/GLEIF candidates). NANP stays in the staging file until after Dec 7; the paper reports it from `results/nanp_coverage.md`.
+**Ready to commit (round 2):** `SETUP.md`, `README.md`, plus NANP bullets in `docs/plan.md`, `docs/decisions.md`.
+**Ready to commit (round 1 leftovers):** `src/teleownermap/ingest/nanp.py`, `src/teleownermap/ingest/__main__.py`, `src/teleownermap/matching/nanp.py`, `src/teleownermap/nanp_coverage.py`, `src/teleownermap/schema.py`, `tests/test_nanp.py`, `tests/test_nanp_match.py`, `results/nanp_coverage.md`, NANP sections of `docs/data_model.md` and `docs/architecture.md`
+
+## Proposed for after the deadline (user to confirm)
+Not planned for Dec 4–7, because each would change numbers the paper reports or needs data or user time we don't have:
+- Revisit cross-source entity-type conflicts and which GLEIF columns staging keeps (week 6).
+- Rerun full matching with RMD and NANP names (already decided 2026-12-03: not before Dec 7).
+- NANP label sample (~30–50 exact-name links labeled by the user) to measure name-only precision (decided 2026-12-04: further work; the paper reports NANP links as unverified, precision not measured).
+- Parents/affiliates from each RMD filing's page (user-guided).
+- Advisor's extra datasets: FTC and FCC enforcement actions and press releases.
 
 ## Running now
 (heavy jobs: `session N — what — started HH:MM`)
 
 ## Requests (to another lane)
 (`from lane X to lane Y: …`)
-- from lane B to lane C (2026-12-03): FYI, Lane B is writing `docs/paper_figures_notes.md` (caption notes for the five results figures; the user approved). It's in your `docs/paper_*.md` area but Lane B owns this one file; read it for figure refs in Results.
+- ~~from lane F to lane G (2026-12-04)~~ **done by lane G 2026-12-04**: stale spots session 2 found in `ASSUMPTIONS.md` on 2026-12-03, for your item 5: (a) "Parties a source doesn't classify … are treated as final owners" needs the exception that the licensee being analyzed is walked like a company; (b) the Form 602 named-upstream bullet lacks rule A (drop repeated named links) and "a repeated stake is counted once"; (c) Known limitations lacks "results at past dates use present-day filings" (C/P date-aware rule dropped); (d) no negative-control evaluation section (>10% alarm threshold, labeling rules 1–6, FRN counting, control 7 answer-key update), parallel to §5b planted.
 
 ## Handoffs
 (`lane X: what changed, which results file, which numbers`)
-- **lane A → B, C (2026-12-03, final after the self-owner fix; supersedes the earlier lane A handoff):** `results/negative_controls.md`, `results/rmd_coverage.md`, `results/negative_control_scores.md` and `results/paper_tables.*` regenerated. **Lane B: rerun `python scripts/make_result_figures.py`.** Headline (88 FRNs): parent recovered documented 54 (61.4%), named-upstream 55 (62.5%; was 54, Frontier of Indiana now reaches Verizon). False-alarm FRNs: documented **1 (1.1%)**, one stale filing, **0** without stale; named-upstream **22 (25.0%)**: 14 stale, 5 data error (all Japan's Ministry of Finance), 4 unresolved, overlapping; 12 also carry a correct alarm; **9 (10.2%)** without stale. FRNs with an alarm: 18 documented (17 only correct), 46 named-upstream (24 only correct). Alarming (control, owner) pairs: 40 (19 actual owner, 13 stale, 4 known holder, 2 family, 1 data error, 1 unresolved); CenturyTel of Postville and Frontier of Indiana no longer alarm. Over-allocated named-upstream 70 → 72 (`tab:negctl` "All" row 14 / 72). RMD completeness sample: fully accounted 41 → 38 (19%), nothing accounted 93 → 96 (48%); `tab:rmd` unchanged. Double-counting fix on 88 FRNs: **9,741 named links dropped, 112 kept on 49 FRNs** (replaces 10,388 / 114 / 51, which were on 90 FRNs). Ctl 1 Malone confirmed by the user: these numbers are final.
-
-- **lane D → A, B, C (2026-12-03):** the `test_nanp_match.py::test_run` failure lane B saw was a test-fixture bug, fixed; full suite 245 passed (2026-12-04). `schema.py` gained `NANP_DDL` and `connect_nanp()` at the end; `DDL` and `connect()` are unchanged, so opening the main DB creates nothing new. NANP results are in `results/nanp_coverage.md` (staging file only; no other results file changed). If the paper mentions NANP: exact cleaned-name links for 2,567 of 2,946 OCN companies (87.1%), holding 91.3% of assigned number blocks, all unverified; precision not yet measured.
+- **lane F → H (2026-12-04): web app start command.** Install `pip install -e ".[web]"` (new optional extra in `pyproject.toml`: `flask>=3.0`). Run `python webapp/app.py [--db PATH] [--host 127.0.0.1] [--port 8770]`; it prints `Open http://localhost:PORT/?token=…` to stderr, and every request needs that token. In Docker use `--host 0.0.0.0` and publish the port; surface the printed link to the user (e.g. `docker compose logs`). The database is opened read-only, so it can't run while something holds a read-write connection. The README and `SETUP.md` need a short "web app" section (Lane H's files).
+- **lane F → all (2026-12-04): display names.** `api` now shows an entity's newest dated name, else the name on the most records (was: alphabetical). This changes names in search hits, `describe` and `ownership` output (e.g. frn:0003290673 "Cellco Partnership", frn:0023917453 "Northstar Wireless, LLC"). No `results/` file uses `api`, so no paper number changes.
 
 ## Waiting on the user
-- Commit the current uncommitted changes (Malone labels, `paper_tables` note fix, regenerated tables) so all four sessions start from a clean baseline.
-- Lane C item 5: run `scripts/check_listing_quotes.py` (17 P6–P8 quotes).
-- Review `SETUP.md`, `ASSUMPTIONS.md`, `results/rmd_coverage.md`, dashboard pitch in `docs/overview.md` (when there's time; no lane owns these).
+- Commit the round 1 leftovers listed under Lanes F, G and H (plus their bullets in `docs/decisions.md`, `docs/methodology.md`, and this file), so round 2 starts clean.
+- Confirm the "after the deadline" list above.
+- Lane G item 6: run `scripts/check_listing_quotes.py` (17 P6–P8 quotes).
+- Review `ASSUMPTIONS.md` (after Lane G's update), `results/rmd_coverage.md`, the dashboard pitch in `docs/overview.md`.
+- Revise the paper and submit the final (Dec 7, 17:00).

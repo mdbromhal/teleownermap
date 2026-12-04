@@ -87,7 +87,7 @@ New:
   - [ ] User: review `results/rmd_coverage.md`
   - [ ] Rerun matching so RMD names are included (last matching run 2026-11-06, before the import); do this with the NANP import
   - [ ] Later: parents/affiliates from each filing's page (user-guided step)
-- [ ] IN PROGRESS (paused for the draft, 2026-11-30): NANP Operating Company Numbers (files in `data/snapshots/nanpa/2026-11-23/`; 205,414 number blocks, 2,948 OCNs, 2,760 names). One entity per OCN, number-block table, name matching to FCC/RMD/GLEIF, coverage report (design decided 2026-11-23); the draft reports it as in progress
+- [x] NANP Operating Company Numbers (files in `data/snapshots/nanpa/2026-11-23/`; 205,414 number blocks, 2,948 OCNs, 2,760 names). One entity per OCN, number-block table, name matching to FCC/RMD/GLEIF, coverage report (design decided 2026-11-23); the draft reports it as in progress — done 2026-12-04 in the staging file `data/nanp_staging.duckdb` (`results/nanp_coverage.md`: exact cleaned-name links for 2,567 of 2,946 OCN companies, 91.3% of assigned blocks, unverified); still to do after Dec 7: label sample for precision, load into the main database, full matching rerun
 - [ ] Look into the additional datasets the advisor suggested (may change the remaining work):
   - [x] FCC Robocall Mitigation Database (RMD)
   - [ ] FTC and FCC enforcement actions and press releases
@@ -95,9 +95,9 @@ New:
   - [x] Paper: Hamid, Adei & Reaves, "Characterizing the Deployment of the STIR/SHAKEN Telephone Network PKI", IMC '26 (`docs/3777912.3839819.pdf`); read 2026-11-30, notes and draft Related Work paragraph in `docs/related_work_stir_shaken.md`
 
 Evaluation:
-- [ ] Case-study reconstruction (owner-revealing documents hidden), held-out cases last
+- [ ] Case-study reconstruction (owner-revealing documents hidden), held-out cases last (Lane E, 2026-12-04)
 - [x] Planted structures in a separate, clearly marked data copy (`data/planted/`, built and reviewed 2026-11-23; nominee planting still under discussion)
-- [ ] Negative controls (large + small legitimate carriers): FRN table verified by user 2026-11-23 (90 included; 88 after the 2026-11-30 wrong-FRN removals) and report built and rerun 2026-11-30 (`python -m teleownermap.negative_controls --include yes`); remaining: scoring below
+- [x] (scored 2026-12-03, `results/negative_control_scores.md`) Negative controls (large + small legitimate carriers): FRN table verified by user 2026-11-23 (90 included; 88 after the 2026-11-30 wrong-FRN removals) and report built and rerun 2026-11-30 (`python -m teleownermap.negative_controls --include yes`); remaining: scoring below
 - [x] User: verify `ground_truth/negative_control_frns.csv` (65 rows marked "check"; done 2026-11-23 with `python -m teleownermap.frn_check`: 64 yes, 1 no)
 - [x] Decided: count Form 602 named upstream parties in a third view (2026-11-19)
 - [x] Build the "with named upstream parties" view (built 2026-11-23: `metrics/from_db.py` view "named_upstream", reported in `results/negative_controls.md`; judgment calls waiting on the user)
@@ -126,10 +126,10 @@ Evaluation:
 ## Weeks 7–8 — Nov 25 (overflow Nov 27–28 if needed): Deliverables + paper (Nov 26 off, Thanksgiving; Nov 27–28 off too if everything is done)
 User-friendly deliverables (web app may slip past the deadline):
 - [x] Tidy Python library API: search by licensee/FRN and by person (search and `describe` built 2026-11-30 in `src/teleownermap/api.py`; `ownership()` built 2026-12-03)
-- [ ] Step-by-step `SETUP.md` for non-technical users (8 GB RAM, ~20 GB disk) (draft written 2026-11-19; user to review)
+- [x] Step-by-step `SETUP.md` for non-technical users (8 GB RAM, ~20 GB disk) (draft 2026-11-19; updated with RMD, NANP, lookups and reports and reviewed by the user 2026-12-04; Docker section to follow)
 - [x] Draft `ASSUMPTIONS.md` from `decisions.md` (2026-11-19; user to review)
-- [ ] Web app (Cytoscape.js graph view): search, owner probabilities, evidence trail, "possible match, unverified" labels, toggle for unverified matches
-- [ ] Docker one-command setup
+- [x] (Lane F, 2026-12-04) Web app (Cytoscape.js graph view): search, owner probabilities, evidence trail, "possible match, unverified" labels, toggle for unverified matches (first version: `python webapp/app.py`; Docker is Lane H)
+- [ ] (Lane H, 2026-12-04) Docker one-command setup
 - [x] Local project dashboard (`dashboard/`, built 2026-11-19)
 - [ ] User: check and edit the dashboard pitch in `docs/overview.md`
 
@@ -142,10 +142,10 @@ Paper:
 - [x] Merge `metric-fixes` after the alarm labeling (merged and pushed 2026-11-30; negative-control report and `paper_tables` regenerated: named-upstream alarm owners 43 → 40, still 48 of 88 FRNs)
 - [x] (drafted 2026-12-01: ctl 1 "Malone, John C" = actual owner, rule 2, same person; ctl 4 John C Malone = stale filing after the user widened rule 1, 2026-12-03; ctl 1 confirmed by the user 2026-12-03) Claude: draft labels under the six rules for the 2 owners `known_parties build` added after the merge: "Malone, John C" (control 1, `frn:0037409745`; likely the same person as the already-labeled John C Malone record, actual owner) and John C Malone (control 4, `frn:0019713957`); then user runs `python -m teleownermap.known_parties check`
 - [x] (done 2026-12-01: note now counts the 42 alarming pairs and says 7 older rows no longer alarm) Claude: fix the alarm table's label note in `paper_tables.py` to count only owners that currently alarm (it says "Of 49 pairs, 47 labeled", but 7 rows no longer alarm after fix A and the labeling changes: Malone's other record in ctl 1, Dondero, Zinterhofer, Washington State Investment Board, Jason Block, GTE Corporation and GTE Mobilnet of Alabama in ctl 13); keep those rows in the CSV for the record; then rerun `paper_tables`
-- [ ] User: commit the regenerated `results/negative_controls.md`, `results/paper_tables.*` and the 2 new rows in `ground_truth/negative_control_known_parties.csv` (after the two items above)
+- [x] (committed 2026-12-03) User: commit the regenerated `results/negative_controls.md`, `results/paper_tables.*` and the 2 new rows in `ground_truth/negative_control_known_parties.csv` (after the two items above)
 - [x] Library API: add `ownership(entity_id, snapshot)` wrapping `from_db.analyze_entity` (built 2026-12-03)
 - [ ] User: P6–P8 publicly-traded quotes (17 in `scripts/check_listing_quotes.py`; research notes with 9 more quotes in gitignored `ground_truth/sources/listing_quotes_p6_p8/`); then Claude notes the sources in `cases.md` and updates ASSUMPTIONS.md's "(open)" on publicly-traded flags
-- [ ] README: remove the stray `test` line under the title
+- [x] (done 2026-12-03, Lane B) README: remove the stray `test` line under the title
 
 ## Buffer + submission — Nov 29–Dec 7 (draft due Dec 1; final due Dec 7, 17:00)
 - [ ] Spare week for anything that slipped

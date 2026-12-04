@@ -8,9 +8,15 @@ This tool presents evidence; it does not draw conclusions. Its method is public,
 
 ## 1. Data sources and snapshots
 
-- **Only US FCC data and GLEIF are loaded so far.** No state registries, OpenCorporates or ICIJ data.
+- **Only US FCC data (ULS bulk files and the Robocall Mitigation Database) and GLEIF are loaded so far.** No state registries, OpenCorporates or ICIJ data.
   Why: FCC licensees are where investigations start, and GLEIF has clean, free parent-company data.
   Effect: ownership that appears only in other registries is missing. Incorporation dates and officer changes aren't available for timing.
+- **The RMD is loaded from its CSV export only.** Filings attach to the entity with the same FRN; providers' self-listed other FRNs become "self-reported same company" evidence, never merges.
+  Why: the export is the bulk form FCC offers; parent and affiliate fields appear only on each filing's web page.
+  Effect: the RMD names no owners here, and RMD names are not yet run through entity matching.
+- **NANP central office code assignments (OCNs) are imported into a separate staging file, not the main database** (until after 2026-12-07). OCN names are linked to FCC, RMD and GLEIF names by exact cleaned name and a NANP-only Splink run, all labeled unverified.
+  Why: the main database is read-only during the final week, and NANP rows carry only a name.
+  Effect: no other result uses NANP; name-only match precision is not measured.
 - **FCC data covers four license services: market-based, cellular, paging and coast.** Microwave, amateur, GMRS, ship, aircraft and private land mobile are skipped.
   Why: these four cover every development case and the carrier negative controls, and the rest add bulk and personal data with little ownership value.
   Effect: licensees that hold only skipped services aren't in the data.
@@ -96,6 +102,8 @@ This tool presents evidence; it does not draw conclusions. Its method is public,
 - **A licensee with no ownership filing is shown as "no ownership filing found,"** not as unaccounted ownership.
   Why: a missing filing isn't evidence of concealment.
 - **Parties a source doesn't classify (e.g. "Government Official A") are treated as final owners**, like people.
+  Exception: when the licensee being analyzed is itself unclassified, its owners are walked as for a company; with no recorded owners it shows "no ownership filing found" (100% unknown).
+  Why: otherwise the licensee was shown owning 100% of itself (CenturyTel of Postville, Frontier Communications of Indiana), a tool artifact; typing it by its name would be a guess.
 
 ### Nominees
 
@@ -109,12 +117,14 @@ This tool presents evidence; it does not draw conclusions. Its method is public,
   Why: FCC rules report any stake over 50% (or controlling) as 100% and list each level of one stake separately, so adding them would inflate and double-count.
   Effect: upper layers often come only from exhibits (see section 6).
   Exception: a separate, labeled third view ("with named upstream parties") counts indirect holders and F/H holdings as modeled links of 0 up to their stated share. The documented view is unchanged.
+- **In the named-upstream view, a repeated stake is counted once:** a named link Y → C is dropped when Y already reaches C through another owner of C and those routes can carry at least Y's stated share; otherwise it is kept with a note.
+  Why: Form 602 lists one stake again at every level of a chain, so adding every level double-counts; keeping the link when other routes carry less means no party falls below what its filing states.
+  Effect: on the 88 negative-control FRNs, 9,741 named links are dropped and 112 kept; shares in this view are still upper bounds. A per-party cap at the stated share (rule B) was measured and dropped because it changed no alarm.
 - **Other FCC-regulated businesses a filer holds (F/H records) are treated like indirect holders**: shown with an upper-bound share, kept out of the equity math, but used to connect licensees that share owners.
-- **Current filings win over proposed ones.** Form 602 filing type C is a Current Filing and P a Proposed Filing (Main Form, May 2014, p. 1). A filer with any C filing is described by its C filings only; a filer with only P filings keeps them, every link labeled "proposed (deal may not have closed)", and the negative-control report marks them. C and P are never mixed for one filer. Whether each proposed deal closed (transfers file `a_aatc`) is not checked yet. **(open)**
+- **Current filings win over proposed ones.** Form 602 filing type C is a Current Filing and P a Proposed Filing (Main Form, May 2014, p. 1). A filer with any C filing is described by its C filings only; a filer with only P filings keeps them, every link labeled "proposed (deal may not have closed)", and the negative-control report marks them. C and P are never mixed for one filer. Whether each proposed deal closed (transfers file `a_aatc`) is not checked. A date-aware version (only filings made by the snapshot) was measured and dropped: the bulk file holds almost only each filer's newest filing, so it changed nothing in 2026 and removed nearly all evidence at past case dates (see section 6).
   Effect (2026-10-25 snapshot): 178 filers have both kinds, so 4,897 links from their P filings are left out; 627 filers have only P filings, so 13,975 links are kept as proposed.
 - **A direct holder's 0.00% is read as unstated (0–100%)**, noted "reported 0.00," because a direct interest of zero is most likely a blank field.
 - **Person vs company comes from which name field the filer used.** FCC's `type_entity` code is kept as written; code "b" is treated as government (checked against one ULS filing). Other codes stay raw labels until checked. **(open)**
-- **Filings typed "P" as well as "C" are included**, labeled with the raw type, since FCC doesn't define these codes.
 - **When one FRN is typed differently across records, the FRN holder's own filing decides**, and the conflict is flagged.
 - **Across sources, the first source loaded sets an FRN's type** (license files first, Form 602 last). **(open)** — cross-source type conflicts were due to be revisited with entity matching.
 - **ULS "Owner" rows are kept as records only**, because on every license that has one they repeat the licensee's name.
@@ -208,9 +218,27 @@ This tool presents evidence; it does not draw conclusions. Its method is public,
 - **Nominee plants come in three kinds:** 5 stated ("alleged") nominee links, expected found as owner in every view; 3 with no statement where the listed holder and the hidden owner share an address or a contact person's email (hashed exactly as real records, with the installation key), expected not found as owner but reported as "shares contact details" evidence; 2 fully secret, expected missed with no evidence.
   Why: shared contact details are evidence of a relationship, never of ownership, so the tool should surface the clue without inventing an owner; the secret ones show the limit.
 
+## 5c. Negative-control evaluation
+
+- **The negative controls are 88 user-verified FRNs of 13 legitimate carriers**, each scored against its carrier's top parent at the 2026-10-25 snapshot. Inactive FRNs are included.
+  Why: a tool that hunts hidden owners should still find the known parent of an ordinary carrier and not flag strangers.
+- **Where a unit was sold before the snapshot, the FRN is scored against its owner at the snapshot**, with the original answer kept in a notes column (control 7, Frontier: Verizon for ten FRNs, BCE for one).
+  Why: the answer key was written before those sales closed; scoring against an old owner would count the tool's correct answer as a miss.
+- **An alarm is an owner outside the expected parent whose share range's upper end exceeds 10%** (FCC's Form 602 disclosure threshold) and whose name doesn't contain the parent's.
+- **Every alarming owner is labeled under six rules set by the user; AI drafted each label with a cited source and quote, and the user checked every one.**
+  - Correct alarms: *actual owner* (the answer key was wrong or out of date, including fund principals named as their fund's controllers), *family* (in the parent's SEC Exhibit 21 or shown merged into it), *known holder* (named as a major holder in the parent's proxy or 10-K, or owning part of one, one level up).
+  - False alarms: *stale filing* (ownership from before the parent bought the company: a filing made before the purchase, a later filing still describing the earlier stake, or a stake held through a company the parent later bought), *tool data error*, *unexplained outsider*, *unresolved* (no rule clearly fits; counted as false).
+  - *Wrong FRN*: an FRN shown to belong to another company is removed from the list and reported (2 removed).
+  Why: rules fixed before labeling keep the labels consistent and checkable.
+- **The false-alarm rate is per FRN, out of all 88:** an FRN counts as a false alarm if any alarming owner is wrong, even if it also has a correct alarm (how many is reported).
+  Why: it shares the parent-recovery rate's denominator, and a user looking at that FRN still sees a wrong owner flagged.
+- **Two rates are reported: as a user sees it (stale filings included) and without stale filings**, with a breakdown by cause.
+  Why: a user would really be told a wrong current owner, and leaving the category out would look like excluding inconvenient cases; stale public records are themselves a finding.
+
 ## 6. Known limitations
 
-- **FCC's bulk ownership file (`owner.zip`) has only each filer's current filing.** Past Form 602 ownership reports aren't available from it.
+- **FCC's bulk ownership file (`owner.zip`) has only each filer's current filing** (15,927 Form 602 filings for 15,749 filers). Past Form 602 ownership reports aren't available from it.
+- **Results at past dates use present-day filings.** A case analyzed at, say, 2005 is walked with the filings in the 2026 bulk file; real history would need archived weekly bulk files or per-filing pages (after the deadline).
 - **Upper ownership layers are often only in exhibit PDFs**, which the bulk file lists but doesn't include. FCC blocks automated downloads, so the user downloads exhibits in a browser and imports them. Exhibit text is searchable evidence only, never turned into ownership links. Exhibits not yet read are flagged.
 - **No OCR.** Exhibit text is read from the PDF's text layer; scanned pages with no text are counted and flagged, not read.
 - **Parties that appear only as contacts or certifiers get no match link.**

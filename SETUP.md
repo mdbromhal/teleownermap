@@ -1,6 +1,6 @@
 # Setup guide
 
-**Draft.** The web app and the one-command Docker setup are **not built yet**. For now, teleownermap runs as commands you type in a terminal. This guide walks through that, step by step.
+The web app and the Docker setup are **not built yet**. For now, teleownermap runs as commands you type in a terminal. This guide walks through that, step by step: install (steps 1–4), load the data (step 5), match records (step 6), look things up (step 7) and rebuild the reports (step 8).
 
 You type each command shown in a grey box into a terminal and press Enter. Lines that start with `#` are comments; you don't need to type them.
 
@@ -98,19 +98,16 @@ Things to know:
 
 ## 5. Download and load the data
 
+The tool uses four public sources. FCC and GLEIF are downloaded for you; the Robocall Mitigation Database (RMD) and NANPA's numbering file you download yourself in a browser.
+
+### 5a. FCC and GLEIF
+
 This downloads the newest FCC and GLEIF bulk files and loads them into a local database (`data/teleownermap.duckdb`). Load FCC first, then GLEIF:
 
 ```
 python -m teleownermap.ingest fcc
 python -m teleownermap.ingest gleif
 ```
-
-How long it takes, measured on our test machine (download time not included):
-
-| Step | Time | Peak memory |
-|---|---|---|
-| FCC | about 13 minutes | about 2.6 GB |
-| GLEIF | about 7 minutes | about 1.5 GB |
 
 Each step prints a line per file as it finishes. Leave the terminal open until it's done.
 
@@ -125,15 +122,65 @@ Every download is kept unchanged in `data/snapshots/<source>/<date>/`, with a sm
 
 To only download (without loading), you can run `python -m teleownermap.ingest.download fcc` or `... gleif`.
 
+### 5b. Robocall Mitigation Database (RMD)
+
+The RMD lists every voice provider that filed a robocall mitigation certification with the FCC.
+
+1. Open the RMD welcome page, <https://fccprod.servicenowservices.com/rmd?id=rmd_welcome>, and download the CSV export of all filings.
+2. Make a folder named after today's date and put the file in it, for example `data/snapshots/rmd/2026-11-23/Robocall_Mitigation_Database.csv`.
+3. Load it (after FCC, since it attaches filings to FCC's FRNs):
+
+```
+python -m teleownermap.ingest rmd
+```
+
+It loads the newest file under `data/snapshots/rmd/`. Use `--path FILE` for another file and `--label YYYY-MM-DD` to set the snapshot date (default: the folder name). Loading the same snapshot again replaces the earlier load. The contact person's phone number and address are stored only as scrambled hashes (step 4).
+
+### 5c. NANP phone-number blocks (NANPA)
+
+NANPA's report says which company holds each block of 10,000 phone numbers (area code + prefix), by its Operating Company Number (OCN).
+
+1. Open <https://nanpa.com/reports/co-code-reports/cocodes_assign> and download the all-states **"Utilized"** file, `CoCodeAssignment_Utilized_AllStates_Public.txt`.
+2. Put it in a dated folder, for example `data/snapshots/nanpa/2026-11-23/CoCodeAssignment_Utilized_AllStates_Public.txt`.
+3. Load it:
+
+```
+python -m teleownermap.ingest nanp
+```
+
+**For now this loads into its own file, `data/nanp_staging.duckdb`, not the main database**, so search (step 7) doesn't show NANP companies yet; `results/nanp_coverage.md` (step 8) reports what it holds. To load it into the main database instead, add `--db data/teleownermap.duckdb`.
+
+### How long loading takes
+
+Measured on our test machine (download time not included):
+
+| Step | Time | Peak memory |
+|---|---|---|
+| FCC | about 13 minutes | about 2.6 GB |
+| GLEIF | about 7 minutes | about 1.5 GB |
+| RMD | not timed (one 11,600-row file) | — |
+| NANP | about 30 seconds | — |
+
+### Optional: Form 602 exhibits
+
+Some ownership filings attach PDF exhibits that the bulk files don't contain. The FCC's website blocks automated downloads, so you download them in a browser and import them:
+
+```
+python -m teleownermap.exhibits list <file number or FRN>
+python -m teleownermap.exhibits add <file number or FRN> <number from list> <downloaded file>
+```
+
+`plan` and `walk` list every exhibit to download for one or more FRNs. Run `python -m teleownermap.exhibits --help` for details.
+
 ## 6. Run entity matching
 
-After both FCC and GLEIF are loaded, find records that may be the same company or person:
+After FCC, GLEIF and RMD are loaded, find records that may be the same company or person:
 
 ```
 python -m teleownermap.matching run
 ```
 
-This took about 2 minutes and 1.7 GB of memory on our test machine. It saves the matches in the database and the matching models in `results/`.
+This took about 2 minutes and 1.7 GB of memory on our test machine. It saves the matches in the database and the matching models in `results/`. If you load the RMD after matching, run matching again so RMD names are included.
 
 Options:
 
@@ -142,17 +189,67 @@ Options:
 
 The same command has other parts used for checking match quality (`sample`, `label`, `label --review`, `evaluate`) and for timing evidence (`timing`). Run `python -m teleownermap.matching --help` to see them.
 
-## 7. Run the development-case report
-
-This checks the hand-built example cases in `ground_truth/` and writes their results to `results/dev_cases.md`:
+**NANP companies** are matched separately, by name only (NANPA's file has no addresses), against FCC, RMD and GLEIF names. This reads the main database without changing it and saves its "possibly same" candidates in `data/nanp_staging.duckdb` (about 1 minute):
 
 ```
-python -m teleownermap.ground_truth
+python -m teleownermap.matching.nanp run
 ```
 
-It doesn't need the downloaded data and finishes quickly. Open `results/dev_cases.md` in any text editor to read it.
+All matches are suggestions ("possibly same", unverified), never merges.
 
-## 8. Troubleshooting
+## 7. Look things up
+
+Search the database by name or ID, see everything recorded about one entity, or see who owns it on a date. These commands only read the database:
+
+```
+python -m teleownermap.api find northstar wireless
+python -m teleownermap.api find 0023917453
+python -m teleownermap.api person john muleta
+python -m teleownermap.api describe frn:0023917453
+python -m teleownermap.api ownership frn:0023917453 2026-10-25
+```
+
+- `find` searches companies, governments and other non-person parties by name, or by FRN, LEI or RMD number.
+- `person` searches people by name (word order doesn't matter).
+- `describe` shows names, IDs, licenses, ownership and control statements with their source records, and "possibly same" candidates.
+- `ownership` shows who owns and controls an entity on a date, in three views side by side (documented; plus unverified matches; plus Form 602 named upstream parties), each owner with a lower and upper probability.
+
+Contact details and hash values are never shown. The README has the same lookups from Python.
+
+**Who holds a phone number?** After loading and matching NANP (steps 5c and 6), look up any U.S. phone number (or just its area code and prefix):
+
+```
+python -m teleownermap.matching.nanp lookup "(907) 200-1234"
+```
+
+It shows the block's state and rate center, the company NANPA assigned the block to (its OCN and name), other OCNs with the same name, and the FCC/RMD/GLEIF records that may be the same company, each with its score and labeled unverified. It answers for the block of 10,000 numbers, not the subscriber: a pooled block may be split among carriers, and a number may have been ported to another carrier.
+
+## 8. Rebuild the reports
+
+Each command writes a report to `results/`. Open the `.md` files in any text editor.
+
+| Report | Command | Needs | Time |
+|---|---|---|---|
+| Development cases (`dev_cases.md`) | `python -m teleownermap.ground_truth` | nothing downloaded | seconds |
+| Negative controls (`negative_controls.md`) | `python -m teleownermap.negative_controls` | FCC, GLEIF, matching | about 6 minutes |
+| Negative-control scores (`negative_control_scores.md`) | `python -m teleownermap.known_parties score` | negative controls | seconds |
+| Planted structures (`planted.md`) | see below | FCC, GLEIF, matching | not timed |
+| RMD coverage (`rmd_coverage.md`) | `python -m teleownermap.rmd_coverage` | RMD | about 30 seconds |
+| NANP coverage (`nanp_coverage.md`) | `python -m teleownermap.matching.nanp report` | NANP, NANP matching | under a minute |
+| Paper tables (`paper_tables.md`, `.tex`) | `python -m teleownermap.paper_tables` | the reports above | seconds |
+| Paper figures (`figures/`) | `python scripts/make_result_figures.py` | paper tables; `pip install -e ".[figures]"` | seconds |
+
+Run the paper tables and figures last: they read the other reports.
+
+The planted-structure test works on a clearly marked copy of the database, never the original:
+
+```
+python -m teleownermap.planted make-copy
+python -m teleownermap.planted plant
+python -m teleownermap.planted run
+```
+
+## 9. Troubleshooting
 
 **"refused the request (HTTP 403); stopping" (or HTTP 429)**
 The FCC or GLEIF server refused the download. The tool stops on purpose rather than disguising itself to get around a block. Wait a few hours (or a day) and try again. Files you already downloaded are kept, and editions you already have aren't downloaded again.
@@ -168,7 +265,7 @@ python -m teleownermap.ingest fcc --low-memory
 ```
 
 **"Could not set lock on file ... Conflicting lock is held"**
-Two commands are using the database at the same time. Only one command can use `data/teleownermap.duckdb` at once. Wait for the other command to finish (or close the other terminal), then try again.
+Two commands are using the database at the same time. A command that changes the database (loading, matching) needs it to itself; commands that only read it (lookups, reports) can run side by side. Wait for the other command to finish (or close the other terminal), then try again. The same applies to `data/nanp_staging.duckdb`.
 
 **"No module named teleownermap"**
 The private environment isn't turned on. Go to the project folder and run `source .venv/bin/activate` (macOS/Linux) or `.venv\Scripts\Activate.ps1` (Windows).
@@ -176,5 +273,47 @@ The private environment isn't turned on. Go to the project folder and run `sourc
 **"no download of ... ; see ..." or "no GLEIF download; run without --no-download"**
 You used `--no-download` before anything was downloaded. Run the same command without `--no-download`.
 
+**"no RMD export under data/snapshots/rmd/<date>/" or "no CoCodeAssignment_Utilized_AllStates_Public.txt under data/snapshots/nanpa/<date>/"**
+The RMD and NANPA files aren't downloaded automatically. Download them as in steps 5b and 5c and put them in a dated folder.
+
 **Running out of disk space**
 Check you have about 20 GB free. Old snapshots in `data/snapshots/` can be deleted if you don't need them, but keep the ones your results are based on.
+
+## 10. Run with Docker (instead of steps 3–6)
+
+If you have [Docker Desktop](https://www.docker.com/products/docker-desktop/) (macOS, Windows) or Docker Engine with Compose (Linux), you can skip installing Python and run everything in a container. Docker uses the same steps and order as steps 5–6, and the same `data` folder.
+
+**Once, before the first run**, make three folders in the project folder:
+
+```
+mkdir -p data secrets docker-results
+```
+
+- `data` holds the downloads and the database, as in step 5.
+- `secrets` holds your secret key (`secrets/hmac.key`, made on the first load; see step 4). It is kept out of `data` and out of git. Back it up.
+- `docker-results` gets the matching models that step 6 writes, so a Docker run never changes the project's own `results` folder.
+
+On Linux, if `id -u` doesn't print 1000, make a file named `.env` in the project folder so the files Docker writes belong to you:
+
+```
+echo "UID=$(id -u)" > .env
+echo "GID=$(id -g)" >> .env
+```
+
+**1. Load the data (once, takes hours).** Put the RMD and NANPA files in their dated folders first if you want them (steps 5b and 5c); otherwise they're skipped with a message. Then:
+
+```
+docker compose run --rm setup
+```
+
+This downloads and loads FCC and GLEIF, loads RMD and NANP if their files are there, and runs entity matching (step 6). For a computer with about 4 GB of RAM, use `LOW_MEMORY=1 docker compose run --rm setup` instead. To see the steps without running them, use `SETUP_DRY_RUN=1 docker compose run --rm setup`.
+
+**2. Start the app (each time):**
+
+```
+docker compose up
+```
+
+It prints a line like `Open http://localhost:8770/?token=...`. Open that link in your browser. The token changes each time the app starts, and every page needs it, so keep the link private. The app only answers on this computer (port 8770), and it reads the database without changing it. Press Ctrl+C to stop it.
+
+To update the data later, stop the app and run step 1 again.

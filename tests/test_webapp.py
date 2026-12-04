@@ -109,3 +109,8 @@ def test_more_than_five_control_only_parties_become_one_node():
     # five or fewer stay individual
     n3, _ = api._group_control_only(nodes[:-1], edges[:-1])
     assert {n["id"] for n in n3} == {n["id"] for n in nodes[:-1]}
+
+
+def test_main_refuses_a_missing_database(tmp_path):
+    with pytest.raises(SystemExit, match="docker compose run --rm setup"):
+        webapp.main(["--db", str(tmp_path / "none.duckdb")])

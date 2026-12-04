@@ -1,0 +1,34 @@
+# Teleownermap with Docker (SETUP.md, "Run with Docker"). Two commands:
+#   docker compose run --rm setup   # once: download, load and match (hours, ~20 GB)
+#   docker compose up               # start the web app; open the link it prints
+# On Linux, put UID=<your id -u> and GID=<your id -g> in a .env file if they aren't 1000.
+
+x-build: &build
+  context: .
+  args:
+    UID: "${UID:-1000}"
+    GID: "${GID:-1000}"
+
+x-volumes: &volumes
+  - ./data:/app/data
+  - ./docker-results:/app/results   # never the repo's committed results/ (decision 2026-12-04)
+  - ./secrets:/secrets              # hmac.key lives here, outside data/
+
+services:
+  setup:
+    build: *build
+    image: teleownermap
+    profiles: ["setup"]             # only runs when asked for by name
+    command: ["sh", "docker/setup.sh"]
+    volumes: *volumes
+    environment:
+      LOW_MEMORY: "${LOW_MEMORY:-}"
+      SETUP_DRY_RUN: "${SETUP_DRY_RUN:-}"
+
+  app:
+    build: *build
+    image: teleownermap
+    command: ["python", "webapp/app.py", "--host", "0.0.0.0", "--port", "8770"]
+    ports:
+      - "127.0.0.1:8770:8770"       # this computer only; other machines can't connect
+    volumes: *volumes

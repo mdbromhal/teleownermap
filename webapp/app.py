@@ -169,6 +169,9 @@ def main(argv: list[str] | None = None) -> None:
                     help="address to listen on (use 0.0.0.0 only inside a container)")  # fmt: skip
     ap.add_argument("--port", type=int, default=8770)
     args = ap.parse_args(argv)
+    if not Path(args.db).is_file():
+        raise SystemExit(f"No database at {args.db}. Load the data first (SETUP.md step 5; "
+                         "with Docker: docker compose run --rm setup).")
     app = create_app(args.db)
     shown = "localhost" if args.host in ("127.0.0.1", "0.0.0.0") else args.host
     print(f"Open http://{shown}:{args.port}/?token={app.config['TOKEN']}", file=sys.stderr)

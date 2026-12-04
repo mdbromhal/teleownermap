@@ -1,0 +1,10 @@
+# Only pyproject.toml, README.md, LICENSE, src/, webapp/ and docker/ go into the image.
+*
+!pyproject.toml
+!README.md
+!LICENSE
+!src/
+!webapp/
+!docker/
+**/__pycache__
+**/*.pyc

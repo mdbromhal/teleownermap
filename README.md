@@ -1,5 +1,32 @@
 # Teleownermap: Mapping Telecom Providers to the Companies That Own Them
 
+## Quick start
+
+Needs Python 3.11+, curl, 8 GB of RAM (4 GB with `--low-memory`) and about 20 GB of disk. [`SETUP.md`](SETUP.md) walks through every step for non-technical users, including Windows.
+
+```
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e .
+
+# Load the data (FCC and GLEIF download themselves; RMD and NANPA files are
+# downloaded by hand into data/snapshots/, see SETUP.md step 5)
+python -m teleownermap.ingest fcc
+python -m teleownermap.ingest gleif
+python -m teleownermap.ingest rmd
+python -m teleownermap.ingest nanp            # into data/nanp_staging.duckdb for now
+
+# Find "possibly same" records across sources (suggestions, never merges)
+python -m teleownermap.matching run
+python -m teleownermap.matching.nanp run
+
+# Look things up
+python -m teleownermap.api find northstar wireless
+python -m teleownermap.api ownership frn:0023917453 2026-10-25
+python -m teleownermap.matching.nanp lookup "(907) 200-1234"   # who holds this number block
+```
+
+Reports in `results/` are rebuilt with the commands in SETUP.md step 8. The web app and a Docker setup are not built yet.
+
 ## Usage
 
 Search the local database from Python. The database is opened read-only, so searching never changes it.

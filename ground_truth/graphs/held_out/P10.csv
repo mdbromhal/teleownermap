@@ -1,0 +1,5 @@
+row,owner,owner_type,owned,owned_type,graph,share_min,share_max,status,disclosed,start,end,source,note
+1,VimpelCom Ltd,company,Unitel LLC,company,equity,1,1,stated,yes,2014,2015,[A] PDF p. 259 (F-45),subsidiary table; 2014–2015 only (outside the 2008 snapshot)
+2,Takilant Ltd,company,Unitel LLC,company,equity,,,admitted,no,2007,2009,[C] p. 2,"indirect stake, no %; Telenor's summary of the DOJ/SEC resolutions (one step removed); missing from VimpelCom's subsidiary table"
+2b,Takilant Ltd,company,Buztel,company,equity,,,admitted,no,2006,2006,[C] p. 2,indirect interest; Buztel later merged into Unitel
+3,Uzbek government official,person,Takilant Ltd,company,control,,,admitted,no,2006,2012,[C] p. 2,"controlled Takilant (Telenor's summary, one step removed); not linked to P12's ""Government Official A"" (possibly same, no source)"

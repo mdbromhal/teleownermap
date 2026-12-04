@@ -119,7 +119,9 @@ def match_accuracy(text: str) -> Table:
     )  # fmt: skip
 
 
-def dev_cases(graphs_dir: Path = gt.DEFAULT_DIR) -> Table:
+def _case_rows(graphs_dir: Path, closer: bool = False) -> list[list[str]]:
+    """Disclosed vs full rows per case and start. With `closer`, the last column also lists
+    controllers the full view reaches in fewer hops (e.g. alleged direct control)."""
     rows = []
     for case in gt.load_cases(graphs_dir):
         links = gt.load_links(graphs_dir / f"{case.case}.csv")
@@ -128,7 +130,11 @@ def dev_cases(graphs_dir: Path = gt.DEFAULT_DIR) -> Table:
         for r in results:
             o = r.ownership
             if r.view == "full":
-                added = sorted(set(r.control) - set(disclosed[r.start].control))
+                before = disclosed[r.start].control
+                added = sorted(set(r.control) - set(before))
+                if closer:
+                    added += [f"{p} ({before[p]}→{h} hops)" for p, h in sorted(r.control.items())
+                              if p in before and h < before[p]]  # fmt: skip
                 hidden = "; ".join(added) or "—"
             else:
                 hidden = ""
@@ -138,6 +144,11 @@ def dev_cases(graphs_dir: Path = gt.DEFAULT_DIR) -> Table:
                 gt._num(o.entropy_bits), gt._num(o.anonymity_set_size, "d"),
                 gt._num(o.expected_hops), str(len(r.control)), hidden,
             ])  # fmt: skip
+    return rows
+
+
+def dev_cases(graphs_dir: Path = gt.DEFAULT_DIR) -> Table:
+    rows = _case_rows(graphs_dir)
     return Table(
         "tab:dev", "Development cases P3–P9: what the filings alone show (disclosed) "
         "against the verified ground truth (full), at each case's snapshot date.",
@@ -147,6 +158,50 @@ def dev_cases(graphs_dir: Path = gt.DEFAULT_DIR) -> Table:
         ["Ranges are lower–upper bounds over all share ranges. Disclosed = links the "
          "licensee's own filings state; full = all verified links, including alleged and "
          "found ones. Controllers = parties the control graph reaches."],
+        wide=True,
+    )  # fmt: skip
+
+
+def held_out_cases(graphs_dir: Path | None = None) -> Table:
+    from teleownermap.case_study import HELD_OUT
+
+    return Table(
+        "tab:heldout", "Held-out cases P1, P2, P10–P12 (hand-built graphs): disclosed against "
+        "full view at each case's snapshot date.",
+        ["Case", "Licensee", "View", "Unknown", "Public", "Entropy (bits)", "Anon. set",
+         "Exp. hops", "Controllers", "Controllers new or closer in full view"],
+        _case_rows(graphs_dir or HELD_OUT, closer=True),
+        ["As for the development cases. P10 and P11 use only user-verified hops; links that "
+         "rest on unopened DOJ/SEC documents are left out, so their gaps stay unknown. "
+         "Full-view links are alleged (P1, P2), admitted (P10, via a shareholder's summary "
+         "of the resolutions; P12 DOJ) or settled findings (P12 SEC)."],
+        wide=True,
+    )  # fmt: skip
+
+
+def held_out_tool(con: duckdb.DuckDBPyConnection) -> Table:
+    from teleownermap.case_study import tool_run
+
+    snapshot, checks = tool_run(con)
+    rows = [[c.licensee.case, c.licensee.label, c.view.replace("_", "-"), str(c.links),
+             f"{c.us_cellular:.0%}",
+             "—" if c.controller_control is None else f"{c.controller_control} hop",
+             f"{c.controller_share:.0%}",
+             "yes" if c.a else "no", "yes" if c.b else "no", "yes" if c.d else "no"]
+            for c in checks if c.view != "unverified"]  # fmt: skip
+    return Table(
+        "tab:heldout-tool", f"Held-out cases P1 and P2 run on the FCC bulk data alone "
+        f"(snapshot {snapshot}; no court documents loaded).",
+        ["Case", "Licensee record", "View", "Links", "Through U.S. Cellular",
+         "Disclosed controller's control", "Controller's share", "(a)", "(b)", "(d)"],
+        rows,
+        ["(a) U.S. Cellular reached as owner; (b) the disclosed controller (Vail for P1, "
+         "DiNardo for P2) shown; (d) mismatch: that controller has control while U.S. "
+         "Cellular carries more of the equity. Shares are upper bounds of the licensee's "
+         "ownership flowing through the party. Present-day filings (the bulk file keeps "
+         "each filer's newest filing); Carroll and Barat were transferred to U.S. Cellular "
+         "in 2012, so their present filings name U.S. Cellular as controller. The unverified "
+         "view is in results/case_study.md."],
         wide=True,
     )  # fmt: skip
 
@@ -352,11 +407,14 @@ def build(db: Path | None = DEFAULT_DB) -> list[Table]:
     tables += [
         match_accuracy((RESULTS / "match_eval.md").read_text()),
         dev_cases(),
+        held_out_cases(),
         planted((RESULTS / "planted.md").read_text()),
         negative_controls(neg),
         alarms(neg, con),
         rmd((RESULTS / "rmd_coverage.md").read_text()),
     ]
+    if con is not None:
+        tables.append(held_out_tool(con))
     return tables
 
 

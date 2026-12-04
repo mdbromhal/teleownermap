@@ -1,0 +1,6 @@
+row,owner,owner_type,owned,owned_type,graph,share_min,share_max,status,disclosed,start,end,source,note
+1,TeliaSonera Uzbek Telecom Holding B.V.,company,OOO Coscom,company,equity,,,stated,yes,2014,,[B] p. 132,parent company; share not stated
+2,TeliaSonera AB,company,TeliaSonera Uzbek Telecom Holding B.V.,company,equity,0.94,0.94,stated,yes,2010,,[B] p. 132,94% after acquiring 20% in 2010
+2b,TeliaSonera AB,company,OOO Coscom,company,none,0.94,0.94,stated,yes,2014,,[B] p. 10,"look-through ""Ucell 94.0% 100%""; second source for rows 1–2, not walked (would double count)"
+3,Unnamed non-controlling holder of Uzbek Holding,unclassified,TeliaSonera Uzbek Telecom Holding B.V.,company,equity,0.26,0.26,stated,yes,2007,2010,[B] p. 132,26% interest in exchange for cash (2007)
+3,Unnamed non-controlling holder of Uzbek Holding,unclassified,TeliaSonera Uzbek Telecom Holding B.V.,company,equity,0.06,0.06,stated,yes,2010,,[B] p. 132,"6% after 2010 (put option on 6%, exercisable after Feb. 15, 2013); identity (Takilant per DOJ/SEC) unsupported"

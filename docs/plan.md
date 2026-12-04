@@ -95,7 +95,7 @@ New:
   - [x] Paper: Hamid, Adei & Reaves, "Characterizing the Deployment of the STIR/SHAKEN Telephone Network PKI", IMC '26 (`docs/3777912.3839819.pdf`); read 2026-11-30, notes and draft Related Work paragraph in `docs/related_work_stir_shaken.md`
 
 Evaluation:
-- [ ] Case-study reconstruction (owner-revealing documents hidden), held-out cases last (Lane E, 2026-12-04)
+- [x] (done 2026-12-04, Lane E: `results/case_study.md`, `tab:heldout`, `tab:heldout-tool`) Case-study reconstruction (owner-revealing documents hidden), held-out cases last
 - [x] Planted structures in a separate, clearly marked data copy (`data/planted/`, built and reviewed 2026-11-23; nominee planting still under discussion)
 - [x] (scored 2026-12-03, `results/negative_control_scores.md`) Negative controls (large + small legitimate carriers): FRN table verified by user 2026-11-23 (90 included; 88 after the 2026-11-30 wrong-FRN removals) and report built and rerun 2026-11-30 (`python -m teleownermap.negative_controls --include yes`); remaining: scoring below
 - [x] User: verify `ground_truth/negative_control_frns.csv` (65 rows marked "check"; done 2026-11-23 with `python -m teleownermap.frn_check`: 64 yes, 1 no)
@@ -126,10 +126,10 @@ Evaluation:
 ## Weeks 7–8 — Nov 25 (overflow Nov 27–28 if needed): Deliverables + paper (Nov 26 off, Thanksgiving; Nov 27–28 off too if everything is done)
 User-friendly deliverables (web app may slip past the deadline):
 - [x] Tidy Python library API: search by licensee/FRN and by person (search and `describe` built 2026-11-30 in `src/teleownermap/api.py`; `ownership()` built 2026-12-03)
-- [x] Step-by-step `SETUP.md` for non-technical users (8 GB RAM, ~20 GB disk) (draft 2026-11-19; updated with RMD, NANP, lookups and reports and reviewed by the user 2026-12-04; Docker section to follow)
+- [x] Step-by-step `SETUP.md` for non-technical users (8 GB RAM, ~20 GB disk) (draft 2026-11-19; updated with RMD, NANP, lookups and reports and reviewed by the user 2026-12-04; Docker section added as step 10 by Lane I)
 - [x] Draft `ASSUMPTIONS.md` from `decisions.md` (2026-11-19; user to review)
-- [x] (Lane F, 2026-12-04) Web app (Cytoscape.js graph view): search, owner probabilities, evidence trail, "possible match, unverified" labels, toggle for unverified matches (first version: `python webapp/app.py`; Docker is Lane H)
-- [ ] (Lane H, 2026-12-04) Docker one-command setup
+- [x] (Lane F, 2026-12-04) Web app (Cytoscape.js graph view): search, owner probabilities, evidence trail, "possible match, unverified" labels, toggle for unverified matches (first version: `python webapp/app.py`; in Docker: `docker compose up`)
+- [x] (Lane I, 2026-12-04) Docker setup: `docker compose run --rm setup` once, then `docker compose up` (SETUP.md step 10)
 - [x] Local project dashboard (`dashboard/`, built 2026-11-19)
 - [ ] User: check and edit the dashboard pitch in `docs/overview.md`
 

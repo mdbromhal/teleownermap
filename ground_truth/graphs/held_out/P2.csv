@@ -1,0 +1,21 @@
+row,owner,owner_type,owned,owned_type,graph,share_min,share_max,status,disclosed,start,end,source,note
+1a,"USCC Wireless Investment, Inc.",company,"Carroll Wireless, L.P.",company,equity,,,stated,yes,2004,2018-12,D3 p. 4 of 14,partner (LP role inferred from structure); share not stated
+1b,"Carroll PCS, Inc.",company,"Carroll Wireless, L.P.",company,equity,,,stated,yes,2004,2018-12,D3 p. 4 of 14,partner (GP role inferred from structure); share not stated
+1c,Allison Cryor DiNardo,person,"Carroll PCS, Inc.",company,equity,1,1,stated,yes,,,D3 p. 4 of 14,wholly owned
+2a,"USCC Wireless Investment, Inc.",company,"Barat Wireless, L.P.",company,equity,,,stated,yes,2006,2018,D3 p. 4 of 14,partner; share not stated
+2b,"Barat Wireless, Inc.",company,"Barat Wireless, L.P.",company,equity,,,stated,yes,2006,2018,D3 p. 4 of 14,partner; share not stated
+2c,Allison Cryor DiNardo,person,"Barat Wireless, Inc.",company,equity,1,1,stated,yes,,,D3 p. 4 of 14,wholly owned
+3a,"USCC Wireless Investment, Inc.",company,"King Street Wireless, L.P.",company,equity,,,stated,yes,2007,,D3 p. 4 of 14,partner; share not stated
+3b,"King Street Wireless, Inc.",company,"King Street Wireless, L.P.",company,equity,,,stated,yes,2007,,D3 p. 4 of 14,partner; share not stated
+3c,Allison Cryor DiNardo,person,"King Street Wireless, Inc.",company,equity,1,1,stated,yes,,,D3 p. 4 of 14,wholly owned
+4,United States Cellular Corp.,company,"Carroll Wireless, L.P.",company,control,,,stated,yes,2012-12,2018-12,D3 p. 4 of 14,transfer of control (Dec. 2012); merged into USCC Dec. 2018
+4,United States Cellular Corp.,company,"Barat Wireless, L.P.",company,control,,,stated,yes,2012-09,2018,D3 p. 4 of 14,transfer of control (Sept. 2012) per cases.md P2 years; quote covers Carroll
+5,United States Cellular Corp.,company,"USCC Wireless Investment, Inc.",company,equity,1,1,stated,yes,,,D3 p. 4 of 14,wholly owns
+5,United States Cellular Corp.,company,"USCC Wireless Investment, Inc.",company,control,,,stated,yes,,,D3 p. 4 of 14,controls
+6,"Telephone and Data Systems, Inc.",company,United States Cellular Corp.,company,equity,0.8,0.8,stated,yes,,,D3 p. 4 of 14,"""approximately 80%""; P1's D1 says 84.26% (different date/complaint)"
+7,United States Cellular Corp.,company,"Carroll Wireless, L.P.",company,control,,,alleged,no,2004,2008,D3 p. 6 of 14,alleged front for the U.S. Cellular entities (2008 complaint quoted by the court)
+7,United States Cellular Corp.,company,"Barat Wireless, L.P.",company,control,,,alleged,no,2006,2008,D3 p. 6 of 14,alleged front for the U.S. Cellular entities (2008 complaint quoted by the court)
+7,United States Cellular Corp.,company,"King Street Wireless, L.P.",company,control,,,alleged,no,2007,2008,D3 p. 6 of 14,alleged front for the U.S. Cellular entities (2008 complaint quoted by the court)
+9,Allison Cryor DiNardo,person,"King Street, Inc.",company,equity,1,1,alleged,yes,,,D1 p. 4 of 14,"sole shareholder (cites complaint ¶16–17); ""King Street, Inc."" kept separate from ""King Street Wireless, Inc."" (possibly same, not merged)"
+10,"King Street, Inc.",company,"King Street Wireless, L.P.",company,control,,,alleged,yes,,,D1 p. 4 of 14,general partner (cites complaint)
+11,"USCC Wireless Investment, Inc.",company,"King Street Wireless, L.P.",company,equity,,,alleged,yes,,,D1 p. 4 of 14,limited partner (cites complaint ¶16); second source for 3a

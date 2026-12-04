@@ -1,0 +1,17 @@
+row,owner,owner_type,owned,owned_type,graph,share_min,share_max,status,disclosed,start,end,source,note
+1,MTS,company,Uzdunrobita,company,equity,0.74,1,admitted,yes,2004-07,2012,M1 p. 3,"74%–100%; start from the July 2004 purchase (row 5); MTS's stake was public, source here is M1"
+2,Swisdorn,company,Uzdunrobita,company,equity,,,settled_finding,yes,,2004-07,M2 p. 3,vehicle for Government Official A's 59% beneficial stake; Swisdorn's registered % not stated
+3,Government Official A,person,Swisdorn,company,equity,,,settled_finding,no,,2004-07,M2 p. 3,beneficially owned 59% of Uzdunrobita through Swisdorn
+4,Government Official A,person,Uzdunrobita,company,control,,,settled_finding,no,,2004-07,M2 p. 3,chaired supervisory board
+5,MTS,company,Uzdunrobita,company,none,,,settled_finding,yes,2004-07,2004-07,M2 p. 3 (¶ J),"purchase of 74% for $121M (33% from Swisdorn for $100M, 41% from another seller); event, not walked"
+6,Government Official A,person,Uzdunrobita,company,control,,,settled_finding,no,2004-07,2012,M2 p. 3 (¶ K),managed by a local manager with a personal relationship to her (indirect control)
+7,Government Official A,person,Takilant Ltd,company,equity,,,settled_finding,no,2008-08,,M2 pp. 5–8 (¶ T),beneficially owned
+8,Proxy of Government Official A,person,Takilant Ltd,company,equity,,,settled_finding,yes,2008,,M2 pp. 5–8 (¶ X),registered director and shareholder per Takilant's certificates; no %
+8,Proxy of Government Official A,person,Takilant Ltd,company,control,,,settled_finding,yes,2008,,M2 pp. 5–8 (¶ X),registered director
+9,Government Official A,person,Proxy of Government Official A,person,nominee,,,settled_finding,no,2008,2009,M2 pp. 5–8 (¶¶ W X),"""known proxy""; nominee link passes ownership through to her"
+10,Takilant Ltd,company,Takilant's subsidiary (unnamed),company,equity,,,settled_finding,no,2008-08,,M2 pp. 5–8 (¶ U),held 800 MHz rights; downstream of Takilant
+11,Government Official A,person,KolorIt Design,company,control,,,settled_finding,no,,2009-09,M2 pp. 5–8 (¶ CC),indirectly controlled before the sale
+12,Proxy of Government Official A,person,KolorIt Design,company,equity,,,settled_finding,yes,2009,,M2 pp. 5–8 (¶ DD),one of two listed shareholders; same proxy as Takilant's
+13,MTS,company,KolorIt Design,company,equity,1,1,settled_finding,yes,2009-09,,M2 pp. 5–8 (¶ CC),100% with Uzdunrobita (split not stated); after the snapshot
+14,Executive 1,person,Uzdunrobita,company,control,,,admitted,no,2007,2013,M1 p. 3,MTS executive with authority over foreign subsidiaries
+14,Executive 1,person,KolorIt Design,company,control,,,admitted,no,2007,2013,M1 p. 3,MTS executive with authority over foreign subsidiaries

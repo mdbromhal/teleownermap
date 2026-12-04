@@ -17,6 +17,7 @@ number the paper already reports moves. The full matching rerun waits until afte
     python -m teleownermap.matching.nanp run [--staging data/nanp_staging.duckdb]
                                              [--main data/teleownermap.duckdb]
     python -m teleownermap.matching.nanp report [--out results/nanp_coverage.md]
+    python -m teleownermap.matching.nanp lookup 919-555-0142 [more numbers...]
 """
 
 from __future__ import annotations
@@ -316,13 +317,25 @@ def run(staging: Path = STAGING_DB, main: Path = MAIN_DB, model_dir: Path | None
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=("run", "report"))
+    parser.add_argument("command", choices=("run", "report", "lookup"))
+    parser.add_argument("numbers", nargs="*", help="lookup: phone numbers or NPA-NXX codes")
     parser.add_argument("--staging", type=Path, default=STAGING_DB)
     parser.add_argument("--main", type=Path, default=MAIN_DB)
     parser.add_argument("--out", type=Path, default=REPORT)
     parser.add_argument("--min-weight", type=float,
                         help="run: drop pairs below this match weight (default: none)")  # fmt: skip
     args = parser.parse_args()
+    if args.command == "lookup":
+        from teleownermap.nanp_lookup import lookup_numbers
+
+        if not args.numbers:
+            parser.error("lookup needs at least one phone number")
+        try:
+            results = lookup_numbers(args.numbers, args.staging, args.main)
+        except ValueError as e:
+            parser.error(str(e))
+        print("\n\n".join(str(r) for r in results))
+        return
     if args.command == "run":
         for k, v in run(args.staging, args.main, min_weight=args.min_weight).items():
             print(f"{k}: {v}")

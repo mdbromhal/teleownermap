@@ -2,9 +2,9 @@
 
 Deadlines: full paper draft due **Dec 1, 2026**; final paper (plus current tool state) due **Dec 7, 2026 at 17:00**. Quality over speed. Decisions live in `decisions.md`; work done lives in `methodology.md`.
 
-**Current priority (2026-11-30):** the paper draft (Methods, Results, Limitations, AI-use disclosure). NANP import paused and reported as in progress; resumes after the draft.
+**Current priority (2026-11-30):** the paper draft (Methods, Results, Limitations, AI-use disclosure). ~~NANP import paused and reported as in progress; resumes after the draft.~~ NANP done 2026-12-04 (staging file, coverage and label precision in `results/nanp_coverage.md`).
 
-**Paused 2026-11-30 — resume here:** (1) ~~user checks the Frontier of Indiana label~~ done; (2) ~~two-rate scoring~~ done 2026-12-03; (3) ~~refresh the alarm table~~ done 2026-12-03; (4) results figures (Lane B); self-owner tool error fixed 2026-12-03. Week 6 "Evaluation" below has the details.
+**Paused 2026-11-30 — resume here:** (1) ~~user checks the Frontier of Indiana label~~ done; (2) ~~two-rate scoring~~ done 2026-12-03; (3) ~~refresh the alarm table~~ done 2026-12-03; (4) ~~results figures (Lane B)~~ done 2026-12-03; self-owner tool error fixed 2026-12-03. Week 6 "Evaluation" below has the details.
 
 ## Week 1 — Oct 12–18: Ground truth + data model
 - [x] Ground-truth research draft (AI-assisted) → `ground_truth/cases.md`

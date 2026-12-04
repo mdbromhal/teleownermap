@@ -1,6 +1,6 @@
 # Figure caption notes (Lane B)
 
-Notes for writing the captions of the five results figures. Each figure is in `results/figures/<name>.pdf` and is made by `python scripts/make_result_figures.py` from the results file named below. Numbers are as of 2026-12-03 19:22 (Lane A's final rerun). If a results file changes, rerun the script and recheck the numbers here.
+Notes for writing the captions of the six results figures. Each figure is in `results/figures/<name>.pdf` and is made by `python scripts/make_result_figures.py` from the results file named below. Numbers are as of 2026-12-03 19:22 (Lane A's final rerun). If a results file changes, rerun the script and recheck the numbers here.
 
 ## `dev_cases`: development cases P3–P9
 
@@ -46,3 +46,12 @@ Notes for writing the captions of the five results figures. Each figure is in `r
 - The right panel is why the 0.9 threshold is conservative: most company candidates below it are still the same entity.
 - Recall is only relative to stored candidates. Pairs that no blocking rule proposed were never scored.
 - Person matching has the widest intervals (19 and 30 labels).
+
+## `staging_links`: NANP and RMD name links
+
+- Source: `results/nanp_coverage.md` and `results/rmd_matching.md` (both from staging files, not the main database); same numbers as `tab:staging-links`. Added 2026-12-04 (Session 1).
+- Left: share linked, all unverified. NANP: OCN companies with an exact cleaned-name link to an FCC, RMD or GLEIF entity, 2,567 of 2,946 (87.1%). RMD, rank-1 score ≥ 0.9: 1.3% of the 9,511 new providers with a usable name (dark) and 3.6% of all 11,533 (light). RMD, exact name at any score: 12.3% of new providers.
+- "New" = the provider's FRN wasn't in the database before the RMD import (9,563 providers; 52 have no usable name).
+- Right: precision from 30 hand labels each, one labeler, 95% Wilson intervals: NANP 30/30 = 100% (89–100%), sampled per OCN; RMD 26/30 = 87% (70–95%), sample pooled over all providers, not only new ones. The RMD exact-name count has no precision ("not measured"): same name, not verified to be the same company.
+- RMD links use the saved November models without retraining. All 4 wrong RMD links are FCC links; 3 are related companies (parent/subsidiary, "I" vs "II", sold and renamed).
+- Most exact-name RMD pairs score below 0.9, which is why the exact-name bar is far longer than the 0.9 bar; whether a lower threshold would work is future work.

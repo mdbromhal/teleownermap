@@ -127,3 +127,11 @@ def test_staging_links_reads_both_reports():
                                       "26/30 = 87% (70%–95%), all providers pooled",
                                       "not measured"]  # fmt: skip
     assert t.rows[1][2] == "5 of 100 new (5.0%); 12 of 200 all (6.0%)"
+
+
+def test_nanp_blocks_from_report():
+    text = (
+        "## What the file holds\n\n|  | Count |\n|---|---|\n| Central office codes "
+        "(NPA-NXX blocks of 10,000 numbers) | 205,414 |\n"
+    )
+    assert pt.nanp_blocks(text) == 205414

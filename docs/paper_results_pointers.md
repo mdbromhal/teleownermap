@@ -102,7 +102,7 @@ Order used here: data → matching → dev cases → planted → negative contro
 - Caveat: sampled per OCN (30 linked OCNs, one exact-name partner each), so OCNs with many partners count once.
 - Caveat: one labeler.
 - All other NANP links stay unverified. (`tab:staging-links`, fig. `staging_links`)
-- Note: `tab:data` still says "import in progress" for NANP (true for the main DB).
+- `tab:data` lists NANP as "205,414 code blocks (staging file)"; its note says NANP data and the NANP/RMD name matching live in staging files, not the main database.
 
 ## 8. Held-out cases P1, P2, P10–P12
 

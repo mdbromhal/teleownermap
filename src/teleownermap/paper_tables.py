@@ -74,7 +74,14 @@ def _plain(cell: str) -> str:
 # --- Tables ---------------------------------------------------------------------------
 
 
-def data_scale(con: duckdb.DuckDBPyConnection) -> Table:
+def nanp_blocks(nanp_text: str) -> int:
+    """Central office codes in the NANP staging file, from `results/nanp_coverage.md`."""
+    _, rows = md_table(nanp_text, "## What the file holds")
+    return int(next(r for r in rows if r[0].startswith("Central office codes"))[1]
+               .replace(",", ""))  # fmt: skip
+
+
+def data_scale(con: duckdb.DuckDBPyConnection, nanp_text: str | None = None) -> Table:
     names = {"fcc_uls_bulk": "FCC ULS bulk files (licenses, Form 602/175 ownership, "
                              "transfers)",
              "gleif_golden_copy": "GLEIF golden copy (promoted LEIs and parent chains)",
@@ -87,8 +94,10 @@ def data_scale(con: duckdb.DuckDBPyConnection) -> Table:
         "FROM records r JOIN sources s USING (source_id) GROUP BY 1 ORDER BY 3 DESC"
     ).fetchall():
         rows.append([names.get(st, st), snaps or "", f"{n:,}"])
+    nanp = (f"{nanp_blocks(nanp_text):,} code blocks (staging file)" if nanp_text
+            else "staging file")  # fmt: skip
     rows.append(["NANPA Central Office Code assignments (OCNs, number blocks)",
-                 "2026-11-23", "import in progress"])  # fmt: skip
+                 "2026-11-23", nanp])  # fmt: skip
     ents = dict(con.execute("SELECT entity_type, count(*) FROM entities GROUP BY 1").fetchall())
     rels = dict(con.execute("SELECT graph, count(*) FROM relationships GROUP BY 1").fetchall())
     gleif = con.execute("SELECT count(*) FROM gleif_entities").fetchone()[0]
@@ -103,7 +112,8 @@ def data_scale(con: duckdb.DuckDBPyConnection) -> Table:
          f"{rels.get('equity', 0):,} equity links, {rels.get('control', 0):,} control "
          f"links, {rels.get('none', 0):,} other relationships (contacts, filers, named "
          f"indirect holders and holdings, transfers). {gleif:,} GLEIF entities staged; "
-         f"{links:,} stored \"possibly same\" match candidates."],
+         f"{links:,} stored \"possibly same\" match candidates. NANP data and the NANP and "
+         "RMD name matching are kept in separate staging files, not the main database."],
     )  # fmt: skip
 
 
@@ -491,8 +501,9 @@ def build(db: Path | None = DEFAULT_DB) -> list[Table]:
     con = duckdb.connect(str(db), read_only=True) if db and db.exists() else None
     neg = (RESULTS / "negative_controls.md").read_text()
     tables = []
+    nanp_text = (RESULTS / "nanp_coverage.md").read_text()
     if con is not None:
-        tables.append(data_scale(con))
+        tables.append(data_scale(con, nanp_text))
     tables += [
         match_accuracy((RESULTS / "match_eval.md").read_text()),
         dev_cases(),
@@ -501,8 +512,7 @@ def build(db: Path | None = DEFAULT_DB) -> list[Table]:
         negative_controls(neg),
         alarms(neg, con),
         rmd((RESULTS / "rmd_coverage.md").read_text()),
-        staging_links((RESULTS / "nanp_coverage.md").read_text(),
-                      (RESULTS / "rmd_matching.md").read_text()),
+        staging_links(nanp_text, (RESULTS / "rmd_matching.md").read_text()),
     ]  # fmt: skip
     if con is not None:
         tables.append(held_out_tool(con))

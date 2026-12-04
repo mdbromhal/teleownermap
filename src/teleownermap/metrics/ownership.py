@@ -178,6 +178,7 @@ def _solve(
     for s in merged:
         owners_of[s.owned].append((s, shares[_key(s)] * s.confidence))
 
+    nominees = {s.owned for s in merged if s.graph == "nominee"}
     transient = _reachable_companies(merged, start, entity_types)
     if not transient:  # start is itself an ultimate party
         return OwnershipResult(start, scenario, {start: 1.0}, 0.0, 0.0, 0.0, 0.0, 1, {0: 1.0}, 0.0)
@@ -213,7 +214,10 @@ def _solve(
                 R_entries.append((i, a_idx(stake.owner), w))
         leftover = 1.0 - min(total, 1.0)
         if leftover > EPS:
-            if entity_types.get(node) in TERMINAL_TYPES:  # a nominee: may be the real owner
+            nominee_like = entity_types.get(node) in TERMINAL_TYPES and not (
+                node == start and entity_types.get(node) == "unclassified" and node not in nominees
+            )
+            if nominee_like:  # a nominee: may be the real owner
                 rest = node
             elif node in publicly_traded:
                 rest = public_shareholders(node)
@@ -279,7 +283,10 @@ def _reachable_companies(
     while queue:
         node = queue.popleft()
         if entity_types.get(node) in TERMINAL_TYPES and node not in nominees:
-            continue
+            # An unclassified start is walked like a company (decision 2026-12-03): with no
+            # recorded owners it is "no ownership filing found", not its own 100% owner.
+            if not (node == start and entity_types.get(node) == "unclassified"):
+                continue
         found.append(node)
         for o in owners[node]:
             if o not in seen:

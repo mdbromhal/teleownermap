@@ -261,3 +261,17 @@ def test_control_high_up_the_chain_is_reached():
     ]
     assert control_reach(stakes, "CTA") == {"SASAC": 3}
     assert control_without_equity(stakes, "CTA") == {"SASAC": 3}
+
+
+def test_unclassified_start_is_walked_not_its_own_owner():
+    # No recorded owners: "no ownership filing found" (all unknown), not 100% itself.
+    r = analyze([], "L", {"L": "unclassified"})
+    assert r.probabilities == pytest.approx({unknown_owner("L"): 1.0})
+    # With owners, they are walked as for a company; an unclassified owner above stays an
+    # end owner.
+    stakes = [exact("A", "L", 0.6), exact("U", "A", 1.0)]
+    r = analyze(stakes, "L", {"L": "unclassified", "A": "company", "U": "unclassified"})
+    assert r.probabilities == pytest.approx({"U": 0.6, unknown_owner("L"): 0.4})
+    # Person and government licensees still own themselves.
+    assert analyze([], "P", {"P": "person"}).probabilities == {"P": 1.0}
+    assert analyze([], "G", {"G": "government"}).probabilities == {"G": 1.0}

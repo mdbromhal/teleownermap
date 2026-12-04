@@ -27,29 +27,31 @@ The final paper is due **Mon Dec 7, 17:00**. Four Claude sessions work at the sa
 2. Refresh `tab:alarms` in `results/paper_tables.*` with the labeled breakdown.
 3. User: run `python -m teleownermap.known_parties check` for the two Malone rows (ctl 1 actual owner; ctl 4 unresolved, needs a rule decision on parent-bought-the-intermediary-before-snapshot).
 4. Self-owner tool error (CenturyTel of Postville, Frontier Communications of Indiana shown 100% owning themselves): measure read-only, bring options to the user, fix only if decided and time allows before Dec 6; otherwise it stays a data-error false alarm and a limitation.
-**Ready to commit:** —
+**Status:** items 1, 2, 4 done 2026-12-03 (self-owner fixed in `metrics/ownership.py`, reports rerun); item 3 done (ctl 4 stale filing by user decision; ctl 1 confirmed by the user 2026-12-03). Lane A complete.
+**Ready to commit:** `src/teleownermap/known_parties.py`, `src/teleownermap/paper_tables.py`, `src/teleownermap/metrics/ownership.py`, `tests/test_known_parties.py`, `tests/test_paper_tables.py`, `tests/test_ownership.py`, `results/negative_control_scores.md`, `results/negative_controls.md`, `results/rmd_coverage.md`, `results/paper_tables.*`, `ground_truth/negative_control_known_parties.csv` (+ Lane A's bullets in `docs/decisions.md`, `docs/methodology.md`, `docs/plan.md`)
 
 ### Lane B — Results figures and library API
-**Owner:** open
+**Owner:** session 2 (started 2026-12-03)
 **Owns:** `scripts/make_figures.py` (or a new `scripts/make_result_figures.py`), `results/figures/`, `src/teleownermap/api.py`, `tests/test_api.py`, `README.md`.
 1. Results figures for the paper (plan.md "NOT DONE: results figures"). Ask the user which figures first; candidates: dev-case metrics (`results/dev_cases.md`), planted-structure recovery (`results/planted.md`), match precision (`results/match_eval.md`), RMD coverage (`results/rmd_coverage.md`), negative-control outcomes. Read numbers from `results/` files, not the DB. The negative-control/alarm figure waits for Lane A's handoff.
 2. Library API: `ownership(entity_id, snapshot)` wrapping `from_db.analyze_entity` (call it; don't edit `from_db.py` — that's Lane A).
 3. README: remove the stray `test` line under the title.
-**Ready to commit:** —
+**Status:** all three items done 2026-12-03. Figures read `results/` at run time: after Lane A's numbers move, rerun `python scripts/make_result_figures.py`.
+**Ready to commit:** `scripts/make_result_figures.py`, `tests/test_result_figures.py`, `results/figures/{dev_cases,rmd_coverage,planted,match_precision,negative_controls}.*`, `src/teleownermap/api.py`, `tests/test_api.py`, `README.md` (+ Lane B's bullets in `docs/decisions.md`, `docs/methodology.md`, `docs/plan.md`, and the Lane B owner line here)
 
 ### Lane C — Paper text
-**Owner:** open
+**Owner:** session 3 (started 2026-12-03)
 **Owns:** `docs/paper_limitations_ai_draft.md`, `docs/paper_ethics_draft.md`, `docs/paper_results_pointers.md`, `docs/related_work_stir_shaken.md`, any new `docs/paper_*.md`, `ground_truth/cases.md` (ask the user before editing).
-1. Finish the Limitations/AI-use and Ethics drafts: walk the user through each `[USER: …]` placeholder, delete `[src: …]` tags, recheck numbers against current `results/`.
+1. Finish the Limitations/AI-use and Ethics drafts: walk the user through each `[USER: …]` placeholder, delete `[src: …]` tags, recheck numbers against current `results/`. — **done 2026-12-03** (now bullet notes, per user; 3 `[OPEN]` left in Limitations: 10,388/114 recount after lane A's rerun, P6–P8 (item 5), Malone/self-owner movement).
 2. Methods draft from `docs/methodology.md` (new `docs/paper_methods_draft.md`).
 3. Related Work: adapt the STIR/SHAKEN paragraph; check whether that paper is from the advisor's group.
 4. List the slide/paper inconsistencies for the user ($113M vs $133M, "Afron", "O'Conner", "et. al.", Feamster attribution) with page refs.
 5. P6–P8 publicly-traded flags: once the user has run `scripts/check_listing_quotes.py`, note sources in `cases.md` (ask first) and update ASSUMPTIONS.md's "(open)".
 6. Last: Results text from `docs/paper_results_pointers.md`, after Lane A's handoff (alarm numbers change).
-**Ready to commit:** —
+**Ready to commit:** `docs/paper_limitations_ai_draft.md`, `docs/paper_ethics_draft.md` (+ lane C bullets in `docs/decisions.md`)
 
 ### Lane D — NANP / OCN import (separate database)
-**Owner:** open
+**Owner:** session 4 (started 2026-12-03)
 **Owns:** new `src/teleownermap/ingest/nanp.py` (+ CLI hook in `ingest/__main__.py`), new `tests/test_nanp*.py`, a new `results/nanp_coverage.md`, NANP sections of `docs/data_model.md` / `schema.py` / `docs/architecture.md` (append only; tell Lane A if `schema.py` changes).
 1. Resume the paused NANP import (plan.md "IN PROGRESS … NANP"; design decided 2026-11-23: one entity per OCN, number-block table, name matching to FCC/RMD/GLEIF, coverage report). Files: `data/snapshots/nanpa/2026-11-23/`.
 2. **Write to a separate file, e.g. `data/nanp_staging.duckdb`, never the main DB.** Name matching against FCC/RMD/GLEIF reads the main DB read-only.
@@ -64,9 +66,9 @@ The final paper is due **Mon Dec 7, 17:00**. Four Claude sessions work at the sa
 
 ## Handoffs
 (`lane X: what changed, which results file, which numbers`)
+- **lane A → B, C (2026-12-03, final after the self-owner fix; supersedes the earlier lane A handoff):** `results/negative_controls.md`, `results/rmd_coverage.md`, `results/negative_control_scores.md` and `results/paper_tables.*` regenerated. **Lane B: rerun `python scripts/make_result_figures.py`.** Headline (88 FRNs): parent recovered documented 54 (61.4%), named-upstream 55 (62.5%; was 54, Frontier of Indiana now reaches Verizon). False-alarm FRNs: documented **1 (1.1%)**, one stale filing, **0** without stale; named-upstream **22 (25.0%)**: 14 stale, 5 data error (all Japan's Ministry of Finance), 4 unresolved, overlapping; 12 also carry a correct alarm; **9 (10.2%)** without stale. FRNs with an alarm: 18 documented (17 only correct), 46 named-upstream (24 only correct). Alarming (control, owner) pairs: 40 (19 actual owner, 13 stale, 4 known holder, 2 family, 1 data error, 1 unresolved); CenturyTel of Postville and Frontier of Indiana no longer alarm. Over-allocated named-upstream 70 → 72 (`tab:negctl` "All" row 14 / 72). RMD completeness sample: fully accounted 41 → 38 (19%), nothing accounted 93 → 96 (48%); `tab:rmd` unchanged. Double-counting fix on 88 FRNs: **9,741 named links dropped, 112 kept on 49 FRNs** (replaces 10,388 / 114 / 51, which were on 90 FRNs). Ctl 1 Malone confirmed by the user: these numbers are final.
 
 ## Waiting on the user
 - Commit the current uncommitted changes (Malone labels, `paper_tables` note fix, regenerated tables) so all four sessions start from a clean baseline.
-- Lane A item 3: `known_parties check` for the two Malone rows.
 - Lane C item 5: run `scripts/check_listing_quotes.py` (17 P6–P8 quotes).
 - Review `SETUP.md`, `ASSUMPTIONS.md`, `results/rmd_coverage.md`, dashboard pitch in `docs/overview.md` (when there's time; no lane owns these).

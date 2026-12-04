@@ -117,3 +117,39 @@ def test_load_uses_frn_parent_when_set(tmp_path):
     assert got == {"0000000001": "Verizon Communications Inc.",
                    "0000000002": "Frontier Communications"}  # fmt: skip
     assert nc.frn_parents(frns) == {"0000000001": "Verizon Communications Inc."}
+
+
+SCORE_REPORT = """# Negative controls
+
+## Summary
+
+| Control | FRN | Parent reached | Parent named upstream | Reached (named-upstream view) |
+|---|---|---|---|---|
+| 2 | 0003290673 | no | yes | yes |
+| 2 | 0003800307 | no | no | no |
+| 2 | 0000000009 | yes | no | yes |
+""" + REPORT.split("# Negative controls\n\n## Summary\n", 1)[1]
+
+
+def test_score_counts_frns_and_mixed_alarms():
+    labels = [{**dict.fromkeys(kp.FIELDS, ""), "control_id": "2",
+               "owner_id": "frn:0003758224", "role": "stale_filing"}]  # fmt: skip
+    s = kp.score(SCORE_REPORT, PARENTS, labels)
+    doc = {x.frn: x for x in s["documented"]}
+    assert len(doc) == 3 and sum(x.recovered for x in doc.values()) == 2
+    assert doc["0003290673"].false_alarm and not doc["0003290673"].false_without_stale
+    assert not doc["0000000009"].alarms
+    nu = {x.frn: x for x in s["named-upstream"]}
+    assert nu["0003290673"].causes == {"stale_filing"}
+    assert not nu["0003800307"].alarms  # its GTE sighting is documented only
+
+
+def test_score_unlabeled_counts_as_false_and_correct_labels_do_not():
+    s = kp.score(SCORE_REPORT, PARENTS, [])
+    assert all(x.causes == {"unlabeled"} for x in s["documented"] if x.alarms)
+    labels = [{**dict.fromkeys(kp.FIELDS, ""), "control_id": "2",
+               "owner_id": "frn:0003758224", "role": "family", "verified": "user"}]  # fmt: skip
+    s = kp.score(SCORE_REPORT, PARENTS, labels)
+    assert not any(x.false_alarm for v in s.values() for x in v)
+    report = kp.score_report(s, labels)
+    assert "| documented | 2 of 3 (66.7%) | 2 | 2 | 0 of 3 (0.0%) | 0 | 0 of 3 (0.0%) |" in report

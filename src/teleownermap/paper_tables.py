@@ -24,7 +24,14 @@ from pathlib import Path
 import duckdb
 
 from teleownermap import ground_truth as gt
-from teleownermap.known_parties import PARTIES, THRESHOLD, candidates, read_parties
+from teleownermap.known_parties import (
+    FALSE_CAUSES,
+    PARTIES,
+    THRESHOLD,
+    candidates,
+    read_parties,
+    score,
+)
 from teleownermap.negative_controls import CONTROLS, DEFAULT_DB, ROOT, frn_parents
 
 RESULTS = ROOT / "results"
@@ -75,7 +82,8 @@ def data_scale(con: duckdb.DuckDBPyConnection) -> Table:
              "fcc_exhibit": "Form 602 exhibits (user-downloaded PDFs, pages)"}  # fmt: skip
     rows = []
     for st, snaps, n in con.execute(
-        "SELECT s.source_type, string_agg(DISTINCT s.snapshot_label, ', '), count(*) "
+        "SELECT s.source_type, "
+        "string_agg(DISTINCT s.snapshot_label, ', ' ORDER BY s.snapshot_label), count(*) "
         "FROM records r JOIN sources s USING (source_id) GROUP BY 1 ORDER BY 3 DESC"
     ).fetchall():
         rows.append([names.get(st, st), snaps or "", f"{n:,}"])
@@ -209,53 +217,68 @@ def negative_controls(text: str, controls: Path = CONTROLS) -> Table:
 
 def alarms(text: str, con: duckdb.DuckDBPyConnection | None, controls: Path = CONTROLS,
            parties: Path = PARTIES) -> Table:  # fmt: skip
+    """The two negative-control rates with the known-parties labels applied."""
     with controls.open(newline="") as f:
         parents = {r["control_id"]: r["expected_top_parent"] for r in csv.DictReader(f)}
-    cands = candidates(text, parents, frn_parents())
-    types: dict[str, str] = {}
-    if con is not None:
-        ids = sorted({c.owner_id for c in cands})
-        types = dict(con.execute(
-            "SELECT entity_id, entity_type FROM entities "
-            "WHERE list_contains(?::VARCHAR[], entity_id)", [ids]).fetchall())  # fmt: skip
-    n_frns = len(md_table(text, "| Control | FRN")[1])
+    labels = read_parties(parties)
+    scores = score(text, parents, labels, frn_parents())
     rows = []
-    for view in ("documented", "named-upstream"):
-        seen = [(c, s) for c in cands for s in c.sightings if s.view == view]
-        owners = {(c.control_id, c.owner_id): c for c, _ in seen}
-        kinds = Counter(types.get(c.owner_id, "unknown") for c in owners.values())
-        frns = {s.frn for _, s in seen}
-        rows.append([view, f"{len(frns)} of {n_frns}", str(len(owners)),
-                     str(kinds["person"]), str(kinds["company"]),
-                     str(kinds["government"]),
-                     str(sum(v for k, v in kinds.items()
-                             if k not in ("person", "company", "government")))])  # fmt: skip
-    # Count only owners that alarm in this report; the CSV keeps older rows for the record.
-    current = {(c.control_id, c.owner_id) for c in cands}
-    pairs = [r for r in read_parties(parties) if (r["control_id"], r["owner_id"]) in current]
-    stale = len(read_parties(parties)) - len(pairs)
-    labeled = [r for r in pairs if r.get("role")]
-    roles = Counter(r["role"] for r in labeled)
+    for view, s in scores.items():
+        n = len(s)
+        rows.append([
+            view, _rate(sum(x.recovered for x in s), n), str(sum(bool(x.alarms) for x in s)),
+            str(sum(bool(x.alarms) and not x.false_alarm for x in s)),
+            _rate(sum(x.false_alarm for x in s), n),
+            *(str(sum(c in x.causes for x in s)) for c in FALSE_CAUSES if c != "unlabeled"),
+            _rate(sum(x.false_without_stale for x in s), n),
+        ])  # fmt: skip
+    nu = scores["named-upstream"]
+    mixed = sum(x.false_alarm and x.has_correct for x in nu)
+    unlabeled = sum("unlabeled" in x.causes for v in scores.values() for x in v)
+    unverified = [r for r in labels if r["role"] and not r["verified"]]
+    current = {(x.control_id, o) for v in scores.values() for x in v for o, _, _ in x.alarms}
+    pairs = Counter(r for (_, _), r in {(x.control_id, o): r for v in scores.values()
+                                        for x in v for o, r, _ in x.alarms}.items())  # fmt: skip
+    types = ""
+    if con is not None:
+        ids = sorted({c.owner_id for c in candidates(text, parents, frn_parents())})
+        kinds = Counter(t for (t,) in con.execute(
+            "SELECT entity_type FROM entities WHERE list_contains(?::VARCHAR[], entity_id)",
+            [ids]).fetchall())  # fmt: skip
+        kinds_text = ", ".join(f"{v} {k}" for k, v in kinds.most_common())
+        types = f" Owner types as recorded, {len(ids)} distinct owners: {kinds_text}."
     return Table(
-        "tab:alarms", "Negative-control alarms, unreviewed (an upper bound on false "
-        f"alarms): owners outside the expected parent with more than {THRESHOLD:.0f}% of "
-        "an FRN.",
-        ["View", "FRNs with an alarm", "Owners", "People", "Companies", "Governments",
-         "Unclassified"],
+        "tab:alarms", "Negative controls scored with the reviewed alarm labels: parent "
+        "recovery and false alarms, counts of FRNs.",
+        ["View", "Parent recovered", "FRNs with an alarm", "Only correct alarms",
+         "False-alarm FRNs", "Stale filing", "Tool data error", "Unexplained outsider",
+         "Unresolved", "False alarms without stale filings"],
         rows,
-        [f"An owner triggers when the upper end of its share range exceeds "
-         f"{THRESHOLD:.0f}% (FCC's Form 602 disclosure threshold) and its name doesn't "
-         "contain the parent's. The answer key names only each control's top parent, so "
-         "subsidiaries, former names and disclosed major shareholders count here; they "
-         "have not been reviewed. Owner types are as recorded in the data (unclassified: "
-         "the FCC records don't settle the type; these include both companies and people). "
-         f"Of the {len(current)} (control, owner) pairs that alarm, "
-         f"{len(labeled)} are labeled so far ("
-         + ", ".join(f"{v} {k.replace('_', ' ')}" for k, v in sorted(roles.items()))
-         + ")"
-         + (f"; {stale} labeled earlier no longer alarm and are not counted" if stale else "")
-         + "."],
+        [f"An alarm is an owner outside the expected parent with more than {THRESHOLD:.0f}% "
+         "of an FRN (FCC's Form 602 disclosure threshold). Every alarming owner was labeled "
+         "under six rules set by the author (labels drafted with AI assistance, each with a "
+         "cited source, and all checked by the author). Correct alarms are actual owners the "
+         "answer key missed (answer-key corrections), the parent's own subsidiaries, and its "
+         "disclosed major holders. An FRN is a false alarm when any alarming owner is a stale "
+         "filing (ownership from before the parent's purchase), a tool data error, an "
+         "unexplained outsider or unresolved (counted as an upper bound); "
+         f"{mixed} named-upstream false-alarm FRNs also carry a correct alarm. Cause columns "
+         "overlap. Parent recovered: documented view = reached by the walk or named as an "
+         "upstream holder; named-upstream view = reached in that view. "
+         f"{len(current)} (control, owner) pairs alarm (" + ", ".join(
+             f"{v} {k.replace('_', ' ')}" for k, v in sorted(pairs.items())) + "). "
+         "Two FRNs found to belong to a different company were removed before scoring; "
+         "control 7's answer key was updated per FRN for sales completed before the snapshot."
+         + types
+         + (f" {unlabeled} FRN-view(s) include unlabeled owners." if unlabeled else "")
+         + (f" {len(unverified)} label(s) not yet checked by the author." if unverified
+            else "")],
+        wide=True,
     )  # fmt: skip
+
+
+def _rate(n: int, d: int) -> str:
+    return f"{n} ({100 * n / d:.0f}%)" if d else "0"
 
 
 def rmd(text: str) -> Table:

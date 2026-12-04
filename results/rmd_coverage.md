@@ -16,17 +16,18 @@ Snapshot `fcc_rmd/2026-11-23/Robocall_Mitigation_Database`; FCC ownership snapsh
 | Intermediate provider | 1,631 | 215 (13.2%) | 63 (3.9%) | 181 (11.1%) | 84 (5.2%) | 51 (3.1%) |
 | Previously known under another name | 1,214 | 384 (31.6%) | 120 (9.9%) | 348 (28.7%) | 132 (10.9%) | 57 (4.7%) |
 
-- *Already in our database*: the FRN also appears in FCC's bulk files or GLEIF.
+- *Already in our database*: the FRN also appears in FCC's bulk files (license, application or ownership records).
 - *Any recorded owner*: an equity or nominee link, or a Form 602 named indirect holder or named holding, into the provider. The RMD itself names no owners.
 - *Documented chain ≥ 2 hops*: the documented equity/nominee walk goes at least two levels up (owner of an owner), ignoring dates.
+- *Nothing accounted* below can happen even with a documented owner: the link may have ended before the snapshot, come from a dropped proposed (P) filing, or state no share.
 
 ## How complete the recorded ownership is
 
 Documented view at 2026-10-25, on a fixed random sample of 200 of the 723 providers with a documented owner (seed 7; 20 s):
 
-- fully accounted (unknown ≤ 1%): 41 (20%)
+- fully accounted (unknown ≤ 1%): 38 (19%)
 - partly (1–99%): 66 (33%)
-- nothing accounted (unknown ≥ 99%): 93 (46%)
+- nothing accounted (unknown ≥ 99%): 96 (48%)
 
 ## Names and self-reported FRNs
 

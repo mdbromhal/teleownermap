@@ -230,7 +230,11 @@ def alarms(text: str, con: duckdb.DuckDBPyConnection | None, controls: Path = CO
                      str(kinds["government"]),
                      str(sum(v for k, v in kinds.items()
                              if k not in ("person", "company", "government")))])  # fmt: skip
-    labeled = [r for r in read_parties(parties) if r.get("role")]
+    # Count only owners that alarm in this report; the CSV keeps older rows for the record.
+    current = {(c.control_id, c.owner_id) for c in cands}
+    pairs = [r for r in read_parties(parties) if (r["control_id"], r["owner_id"]) in current]
+    stale = len(read_parties(parties)) - len(pairs)
+    labeled = [r for r in pairs if r.get("role")]
     roles = Counter(r["role"] for r in labeled)
     return Table(
         "tab:alarms", "Negative-control alarms, unreviewed (an upper bound on false "
@@ -245,10 +249,12 @@ def alarms(text: str, con: duckdb.DuckDBPyConnection | None, controls: Path = CO
          "subsidiaries, former names and disclosed major shareholders count here; they "
          "have not been reviewed. Owner types are as recorded in the data (unclassified: "
          "the FCC records don't settle the type; these include both companies and people). "
-         f"Of {len(read_parties(parties))} (control, owner) pairs, "
+         f"Of the {len(current)} (control, owner) pairs that alarm, "
          f"{len(labeled)} are labeled so far ("
          + ", ".join(f"{v} {k.replace('_', ' ')}" for k, v in sorted(roles.items()))
-         + ")."],
+         + ")"
+         + (f"; {stale} labeled earlier no longer alarm and are not counted" if stale else "")
+         + "."],
     )  # fmt: skip
 
 

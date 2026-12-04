@@ -4,7 +4,7 @@ Deadlines: full paper draft due **Dec 1, 2026**; final paper (plus current tool 
 
 **Current priority (2026-11-30):** the paper draft (Methods, Results, Limitations, AI-use disclosure). NANP import paused and reported as in progress; resumes after the draft.
 
-**Paused 2026-11-30 — resume here:** (1) user checks the one new alarm label (Frontier Communications of Indiana); (2) two-rate scoring of the negative controls with the labels; (3) refresh the alarm table in `results/paper_tables.*` with the labeled breakdown; (4) results figures. Week 6 "Evaluation" below has the details.
+**Paused 2026-11-30 — resume here:** (1) ~~user checks the Frontier of Indiana label~~ done; (2) two-rate scoring of the negative controls with the labels; (3) refresh the alarm table in `results/paper_tables.*` with the labeled breakdown; (4) results figures. Week 6 "Evaluation" below has the details.
 
 ## Week 1 — Oct 12–18: Ground truth + data model
 - [x] Ground-truth research draft (AI-assisted) → `ground_truth/cases.md`
@@ -110,7 +110,7 @@ Evaluation:
 - [x] Rules decided 2026-11-30 (six rules, see decisions.md). Claude drafted 43 labels with citations and quotes (2026-11-30); user: check every label (`python -m teleownermap.known_parties check`)
 - [x] User checked all labels (2026-11-30: 42 confirmed, none rejected; Goodwin confirmed unresolved; Rachesky set to stale after widening rule 1)
 - [x] Control 7 (Frontier): both deals closed before the snapshot; answer key updated per FRN (Verizon ×10, BCE ×1) and report rerun (2026-11-30)
-- [ ] User: check the one new drafted label (Frontier Communications of Indiana, data error) with `known_parties check`
+- [x] User: check the one new drafted label (Frontier Communications of Indiana, data error) with `known_parties check` (confirmed 2026-11-30)
 - [x] Wrong-FRN rows (CommNet Cellular 0001621663, 0017329715) removed from the negative-control list and report rerun (2026-11-30)
 - [ ] NOT DONE: apply the known-parties labels and two-rate scoring to the negative-control report (decided 2026-11-23 and 2026-11-30): parent-recovery rate; false-alarm rate as a user would see it (stale filings and tool data errors included), broken down by cause (stale filing / tool data error / unexplained outsider / unresolved), plus a second rate without stale filings; actual owners and family/known holders reported as answer-key corrections, not false alarms; report the 2 FRNs removed as wrong FRNs and control 7's per-FRN answer-key update
 - [ ] NOT DONE: refresh `tab:alarms` in `results/paper_tables.*` with the labeled breakdown once scoring is built (it still reports alarms unreviewed, as an upper bound)
@@ -140,8 +140,8 @@ Paper:
   - [ ] Results: write from `docs/paper_results_pointers.md` (regenerate `paper_tables` first; alarm and over-allocation numbers change after the labeling and the `metric-fixes` merge)
   - [ ] Related Work: adapt the STIR/SHAKEN paragraph in `docs/related_work_stir_shaken.md`; check whether the paper is from the advisor's group
 - [x] Merge `metric-fixes` after the alarm labeling (merged and pushed 2026-11-30; negative-control report and `paper_tables` regenerated: named-upstream alarm owners 43 → 40, still 48 of 88 FRNs)
-- [ ] Claude: draft labels under the six rules for the 2 owners `known_parties build` added after the merge: "Malone, John C" (control 1, `frn:0037409745`; likely the same person as the already-labeled John C Malone record, actual owner) and John C Malone (control 4, `frn:0019713957`); then user runs `python -m teleownermap.known_parties check`
-- [ ] Claude: fix the alarm table's label note in `paper_tables.py` to count only owners that currently alarm (it says "Of 49 pairs, 47 labeled", but 7 rows no longer alarm after fix A and the labeling changes: Malone's other record in ctl 1, Dondero, Zinterhofer, Washington State Investment Board, Jason Block, GTE Corporation and GTE Mobilnet of Alabama in ctl 13); keep those rows in the CSV for the record; then rerun `paper_tables`
+- [x] (drafted 2026-12-01: ctl 1 "Malone, John C" = actual owner, rule 2, same person; ctl 4 John C Malone = unresolved, rule question below; user still to run `known_parties check`) Claude: draft labels under the six rules for the 2 owners `known_parties build` added after the merge: "Malone, John C" (control 1, `frn:0037409745`; likely the same person as the already-labeled John C Malone record, actual owner) and John C Malone (control 4, `frn:0019713957`); then user runs `python -m teleownermap.known_parties check`
+- [x] (done 2026-12-01: note now counts the 42 alarming pairs and says 7 older rows no longer alarm) Claude: fix the alarm table's label note in `paper_tables.py` to count only owners that currently alarm (it says "Of 49 pairs, 47 labeled", but 7 rows no longer alarm after fix A and the labeling changes: Malone's other record in ctl 1, Dondero, Zinterhofer, Washington State Investment Board, Jason Block, GTE Corporation and GTE Mobilnet of Alabama in ctl 13); keep those rows in the CSV for the record; then rerun `paper_tables`
 - [ ] User: commit the regenerated `results/negative_controls.md`, `results/paper_tables.*` and the 2 new rows in `ground_truth/negative_control_known_parties.csv` (after the two items above)
 - [ ] Library API: add `ownership(entity_id, snapshot)` wrapping `from_db.analyze_entity` once `metric-fixes` is merged (search and `describe` are built)
 - [ ] User: P6–P8 publicly-traded quotes (17 in `scripts/check_listing_quotes.py`; research notes with 9 more quotes in gitignored `ground_truth/sources/listing_quotes_p6_p8/`); then Claude notes the sources in `cases.md` and updates ASSUMPTIONS.md's "(open)" on publicly-traded flags

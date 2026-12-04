@@ -50,3 +50,27 @@ def test_renderers_produce_both_formats():
     md, tex = pt.to_md(t), pt.to_tex(t)
     assert "| x_1 | 2 | 3 |" in md
     assert r"\begin{table*}" in tex and r"x\_1 & 2 & 3 \\" in tex and r"Cap 10\%" in tex
+
+
+def test_alarm_note_counts_only_owners_that_still_alarm(tmp_path):
+    from teleownermap.known_parties import FIELDS, write_parties
+
+    report = NEG.replace(
+        "## Details\n",
+        "## Details\n\n### Control 2 · FRN 0000000003\n"
+        "- **documented**: 1 links walked\n  - Outside Co (`frn:9`): 40%\n",
+    )
+    controls = tmp_path / "controls.csv"
+    controls.write_text("control_id,expected_top_parent\n1,Parent One\n2,Parent Two\n")
+    parties = tmp_path / "parties.csv"
+    row = dict.fromkeys(FIELDS, "")
+    write_parties([{**row, "control_id": "2", "owner": "Outside Co", "owner_id": "frn:9",
+                    "role": "actual_owner"},
+                   {**row, "control_id": "2", "owner": "Gone Co", "owner_id": "frn:8",
+                    "role": "family"}], parties)  # fmt: skip
+    t = pt.alarms(report, None, controls, parties)
+    assert t.rows[0][1:3] == ["1 of 3", "1"]
+    note = t.notes[0]
+    assert "Of the 1 (control, owner) pairs that alarm, 1 are labeled" in note
+    assert "1 actual owner)" in note and "family" not in note
+    assert "1 labeled earlier no longer alarm" in note

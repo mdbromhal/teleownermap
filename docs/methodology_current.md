@@ -165,7 +165,6 @@ A reference to the method as it stands (2026-12-04), organized by topic. For the
 - Paper tables: `python -m teleownermap.paper_tables` → `results/paper_tables.{md,tex}`.
 - Figures: `scripts/make_figures.py` (schema/architecture/pipeline), `scripts/make_result_figures.py` (results; numbers parsed from `results/`).
 - Library API (`teleownermap.api`): `find_entity`, `find_person`, `describe`, `ownership(entity_id, snapshot)`; read-only.
-- Local project dashboard (`dashboard/`).
 
 ## 9. Tried and dropped (one line each; see `methodology.md`)
 

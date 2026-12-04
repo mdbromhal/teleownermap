@@ -208,7 +208,8 @@ def test_undated_names_shown_by_most_records_and_dated_newest_wins(con):
     assert api._display_name(con, "frn:0000000002") == "Northstar Wireless Holdings LLC"
     assert api.describe(con, "frn:0000000002").names[0] == "Northstar Wireless Holdings LLC"
     assert api._names(con, ["frn:0000000002"])["frn:0000000002"] == (
-        "Northstar Wireless Holdings LLC")
+        "Northstar Wireless Holdings LLC"
+    )
     add("frn:0000000002", "Zeta Renamed LLC", 1, "2020-01-01")  # a dated name beats counts
     assert api._display_name(con, "frn:0000000002") == "Zeta Renamed LLC"
     assert api._names(con, ["frn:0000000002"])["frn:0000000002"] == "Zeta Renamed LLC"

@@ -98,7 +98,7 @@ def tables(text: str) -> list[list[str]]:
 
 
 def save(fig, name: str) -> None:
-    # pdf for the paper, png for slides, svg for the dashboard
+    # pdf for the paper, png for slides, svg for the web
     for ext in ("pdf", "png", "svg"):
         fig.savefig(OUT_DIR / f"{name}.{ext}", dpi=300, facecolor=SURFACE)
     plt.close(fig)
@@ -265,8 +265,13 @@ def dev_cases_figure():
         Patch(facecolor=BLUE, label="Named owners"),
         Patch(facecolor=ORANGE, label="Public shareholders"),
         Patch(facecolor=UNKNOWN, label="Unknown owner"),
-        Patch(facecolor=RANGE, edgecolor=MUTED, hatch="////", linewidth=0.5,
-              label="Depends on where a reported range falls"),  # fmt: skip
+        Patch(
+            facecolor=RANGE,
+            edgecolor=MUTED,
+            hatch="////",
+            linewidth=0.5,
+            label="Depends on where a reported range falls",
+        ),  # fmt: skip
     ]
     fig.legend(handles=handles, loc="upper left", ncol=3, frameon=False, fontsize=6.5,
                bbox_to_anchor=(0.29, 1.0), handlelength=1.2, columnspacing=1.2)  # fmt: skip

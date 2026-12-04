@@ -34,7 +34,7 @@ Deadlines: full paper draft due **Dec 1, 2026**; final paper (plus current tool 
 - [x] Graph judgment calls accepted; control reach searches the whole ownership chain
 - [x] User OK on the "backed by its owners' equity" rule for control without equity
 - [x] Verify DISH, CITIC Telecom International and CITIC Limited were publicly traded at the snapshot dates (all three yes; 12 quotes verified by user 2026-11-30 with `scripts/check_listing_quotes.py`; sources in `ground_truth/cases.md` P4/P9)
-- [ ] Later (quotes gathered 2026-11-30; user: run `scripts/check_listing_quotes.py`, 17 P6–P8 quotes): source the other publicly-traded flags in `ground_truth/graphs/cases.csv`, China Mobile Limited (P6), China Telecom Corporation Limited (P7) and China Unicom (Hong Kong) Limited (P8), at their snapshot dates: Claude gathers filing quotes, extends `scripts/check_listing_quotes.py` (or a sibling script) so the user checks them one at a time, then notes the sources in `cases.md` and drops the "(open)" in ASSUMPTIONS.md if all flags are sourced
+- [x] (done 2026-12-04: user checked all 17 quotes; sources noted in `cases.md` by Lane G) Later (quotes gathered 2026-11-30; user: run `scripts/check_listing_quotes.py`, 17 P6–P8 quotes): source the other publicly-traded flags in `ground_truth/graphs/cases.csv`, China Mobile Limited (P6), China Telecom Corporation Limited (P7) and China Unicom (Hong Kong) Limited (P8), at their snapshot dates: Claude gathers filing quotes, extends `scripts/check_listing_quotes.py` (or a sibling script) so the user checks them one at a time, then notes the sources in `cases.md` and drops the "(open)" in ASSUMPTIONS.md if all flags are sourced
 - [x] P3 status labels confirmed (rows 1–4, 7–9 stated; 5, 6, 10 alleged)
 - [x] P2 rows 9–11 confirmed "alleged"
 - [x] P7 row 2 reworded: fn. 423 cites the Executive Branch Recommendation re CTA at 33
@@ -46,7 +46,6 @@ Deadlines: full paper draft due **Dec 1, 2026**; final paper (plus current tool 
 - [x] Week 6: case reconstruction scored as a hybrid (numbers where bulk data plus `a_aatc` can rebuild a case, walk-throughs otherwise; 2026-11-19); state it in Limitations
 - [x] Retry FCC bulk download through the tool: still refused 2026-10-30; switched FCC downloads to curl (works)
 - [x] Optional: add a test job to the GitHub Actions workflow
-- [ ] Optional: open FCC 15-104 ¶¶ 14–17 to fill P4 row 7 (and get an FCC "found" de facto control label)
 
 ## Weeks 3–4 — Oct 26–Nov 2: FCC + GLEIF ingestion (finished a week early)
 - [x] FCC ULS download + parser (licensees, FRNs, dates; plus a_aatc transfers, sites, history)
@@ -79,19 +78,13 @@ Deadlines: full paper draft due **Dec 1, 2026**; final paper (plus current tool 
 ## Week 6 — Nov 13–24: Evaluation (stretched from Nov 19; Nov 21–24 are full project days, ~8 h each)
 Carried over from week 5:
 - [x] User: download the P3/P4 exhibits by hand and import them (done 2026-11-23 with `exhibits walk` + `import-dir`; two replaced originals marked with `exhibits skip`)
-- [ ] Revisit: cross-source entity-type conflicts (first source loaded currently wins) and which GLEIF columns staging keeps
 
 New:
 - [x] Advisor meeting 2026-11-23: goal pivots slightly to tracing public records to identify ownership structures (telecom space → company space); add the RMD and NANP OCN data first
 - [x] FIRST: Robocall Mitigation Database. User uploaded the CSV export (now `data/snapshots/rmd/2026-11-23/Robocall_Mitigation_Database.csv`, 11,612 filings, 11,592 FRNs; FRN, other FRNs, DBA and previous DBA names, contact person; no parent/affiliate columns, those are only on each filing's page). Ingest as a dated snapshot with provenance, hash contact people's details, link by FRN (built and loaded 2026-11-23: `python -m teleownermap.ingest rmd`; coverage in `results/rmd_coverage.md`; pre-import copy kept as `data/teleownermap.pre-rmd.duckdb`)
-  - [ ] User: review `results/rmd_coverage.md`
-  - [ ] Rerun matching so RMD names are included (last matching run 2026-11-06, before the import); do this with the NANP import
-  - [ ] Later: parents/affiliates from each filing's page (user-guided step)
 - [x] NANP Operating Company Numbers (files in `data/snapshots/nanpa/2026-11-23/`; 205,414 number blocks, 2,948 OCNs, 2,760 names). One entity per OCN, number-block table, name matching to FCC/RMD/GLEIF, coverage report (design decided 2026-11-23); the draft reports it as in progress — done 2026-12-04 in the staging file `data/nanp_staging.duckdb` (`results/nanp_coverage.md`: exact cleaned-name links for 2,567 of 2,946 OCN companies, 91.3% of assigned blocks, unverified); still to do after Dec 7: label sample for precision, load into the main database, full matching rerun
-- [ ] Look into the additional datasets the advisor suggested (may change the remaining work):
+- [x] (RMD, NANP and the STIR/SHAKEN paper done; FTC/FCC enforcement and confirming the advisor's OCN source moved to Stretch 2026-12-04) Look into the additional datasets the advisor suggested (may change the remaining work):
   - [x] FCC Robocall Mitigation Database (RMD)
-  - [ ] FTC and FCC enforcement actions and press releases
-  - [ ] NANP numbering data: Operating Company Numbers (OCNs) (user to confirm the exact source the advisor meant)
   - [x] Paper: Hamid, Adei & Reaves, "Characterizing the Deployment of the STIR/SHAKEN Telephone Network PKI", IMC '26 (`docs/3777912.3839819.pdf`); read 2026-11-30, notes and draft Related Work paragraph in `docs/related_work_stir_shaken.md`
 
 Evaluation:
@@ -106,7 +99,7 @@ Evaluation:
 - [x] Decided: negative-control false alarm = parent neither reached nor named upstream, or an outsider above X%
 - [x] Decided 2026-11-23 (two rates, known-parties list, X = 10%, documented view, alarms reviewed): negative-control false-alarm details. (1) Subsidiaries count as outsiders under the current wording (Cellco ends at GTE Corporation 18%, a Verizon subsidiary): (a) judge only the "with named upstream parties" view, if intermediate companies have named links; or (b) list each control's known corporate family in the answer key and count only owners outside it. (2) Which view is judged (suggested: named-upstream view, others reported alongside). (3) X%: suggested 10%, the threshold above which FCC requires Form 602 disclosure
 - [x] Decided: planted-structure design (3 patterns × ~10, "planted:" prefix, found = range above 0)
-- [ ] ~~User: label the owner names that trigger negative-control alarms (`python -m teleownermap.known_parties`)~~ Stopped 2026-11-30 after 3 of 46: each owner needed research the walk didn't give, so the labels wouldn't be the user's decisions. Replaced (after the draft) by: Claude drafts 4–6 plain-language rule questions with examples, user decides the rules, Claude labels each owner by the rules with a checkable citation (unfitting ones left unresolved), user checks the citations; the draft reports alarms unreviewed as an upper bound
+- [x] ~~User: label the owner names that trigger negative-control alarms (`python -m teleownermap.known_parties`)~~ Stopped 2026-11-30 after 3 of 46: each owner needed research the walk didn't give, so the labels wouldn't be the user's decisions. Replaced (after the draft) by: Claude drafts 4–6 plain-language rule questions with examples, user decides the rules, Claude labels each owner by the rules with a checkable citation (unfitting ones left unresolved), user checks the citations; the draft reports alarms unreviewed as an upper bound
 - [x] Rules decided 2026-11-30 (six rules, see decisions.md). Claude drafted 43 labels with citations and quotes (2026-11-30); user: check every label (`python -m teleownermap.known_parties check`)
 - [x] User checked all labels (2026-11-30: 42 confirmed, none rejected; Goodwin confirmed unresolved; Rachesky set to stale after widening rule 1)
 - [x] Control 7 (Frontier): both deals closed before the snapshot; answer key updated per FRN (Verizon ×10, BCE ×1) and report rerun (2026-11-30)
@@ -119,7 +112,7 @@ Evaluation:
 - [x] Results tables for the paper (2026-11-30: `python -m teleownermap.paper_tables` → `results/paper_tables.md` / `.tex`; regenerated after the control 7 rerun)
 - [x] Results figures for the paper: dev cases, RMD coverage, planted, match precision, negative controls built 2026-12-03 (`python scripts/make_result_figures.py` → `results/figures/`; rerun after any results/ change)
 - [x] Build: Form 602 C/P rule (C where present, P-only licensees labeled "proposed" and reported separately) (built 2026-11-23 in `metrics/from_db.py`; negative-control report shows where P filings are used)
-- [ ] ~~If time this week: date-aware C/P rule. Count only Form 602 filings made on or before the snapshot; use the filer's newest C by then, flagged "ownership change proposed after the last current filing" when a later P (by the snapshot) exists (65 filers have a P newer than their newest C); use the newest P (labeled proposed) only when there's no C by then. Keep the rule per filer, plus a conflict flag when a newer C anywhere in the chain names owners that disagree with an older P ("possibly superseded by [filer]'s current filing on [date]") (decided 2026-11-23)~~ Dropped 2026-11-30: measured read-only, the bulk file holds about one (the newest) filing per filer, so the rule changed nothing today and erased past cases' evidence; stated as a limitation.
+- [x] ~~If time this week: date-aware C/P rule. Count only Form 602 filings made on or before the snapshot; use the filer's newest C by then, flagged "ownership change proposed after the last current filing" when a later P (by the snapshot) exists (65 filers have a P newer than their newest C); use the newest P (labeled proposed) only when there's no C by then. Keep the rule per filer, plus a conflict flag when a newer C anywhere in the chain names owners that disagree with an older P ("possibly superseded by [filer]'s current filing on [date]") (decided 2026-11-23)~~ Dropped 2026-11-30: measured read-only, the bulk file holds about one (the newest) filing per filer, so the rule changed nothing today and erased past cases' evidence; stated as a limitation.
 - [x] Stop double counting in the named-upstream view (rule A with an undercount check, branch `metric-fixes`, 2026-11-30; merge after the alarm labeling, then rerun `paper_tables`). A Form 602 lists one stake at every level (e.g. NTT DoCoMo and NTT, each ≤16%, for one ~16% stake in AT&T Wireless), and the model counts each level, so Japan's Ministry of Finance shows up to 32% where at most ~6% is possible; count one stake once (decided 2026-11-23)
 - [x] Re-plant the nominee pattern as 5 stated / 3 clue-only / 2 fully secret and rerun `planted run` (decided 2026-11-23; done 2026-11-23, all as designed)
 
@@ -130,30 +123,36 @@ User-friendly deliverables (web app may slip past the deadline):
 - [x] Draft `ASSUMPTIONS.md` from `decisions.md` (2026-11-19; user to review)
 - [x] (Lane F, 2026-12-04) Web app (Cytoscape.js graph view): search, owner probabilities, evidence trail, "possible match, unverified" labels, toggle for unverified matches (first version: `python webapp/app.py`; in Docker: `docker compose up`)
 - [x] (Lane I, 2026-12-04) Docker setup: `docker compose run --rm setup` once, then `docker compose up` (SETUP.md step 10)
-- [x] Local project dashboard (`dashboard/`, built 2026-11-19)
-- [ ] User: check and edit the dashboard pitch in `docs/overview.md`
+- [x] Local project dashboard (`dashboard/`, built 2026-11-19; removed 2026-12-04, unused)
+- [x] ~~User: check and edit the dashboard pitch in `docs/overview.md`~~ dropped 2026-12-04 with the dashboard
 
 Paper:
-- [ ] Update Methods (from `methodology.md`) and write Results (user has been writing throughout)
-- [ ] Limitations and AI-use disclosure (include: stale FCC ownership filings after acquisitions and the possible `a_aatc` flag; answer-key corrections caught by the tool, e.g. Apollo/Brightspeed, Searchlight/Consolidated, Verizon–Frontier; alarm labels drafted by Claude under user-set rules and checked in full by the user; one labeler)
-  - [ ] Drafts to finish (Claude, 2026-11-30): `docs/paper_limitations_ai_draft.md`, `docs/paper_ethics_draft.md`; fill each `[USER: …]` placeholder (double-counting wording, AI tools used, IRB/ethics need, dual-use judgment, alarm wording draft vs final, P6–P8 flags), delete `[src: …]` tags, recheck numbers after `metric-fixes` merges
-  - [ ] Results: write from `docs/paper_results_pointers.md` (regenerate `paper_tables` first; alarm and over-allocation numbers change after the labeling and the `metric-fixes` merge)
-  - [ ] Related Work: adapt the STIR/SHAKEN paragraph in `docs/related_work_stir_shaken.md`; check whether the paper is from the advisor's group
+- [x] (bullets done 2026-12-04, Lane G: `docs/methodology_current.md`, `docs/paper_results_pointers.md`) Update Methods (from `methodology.md`) and write Results (user has been writing throughout)
+- [x] (bullets done 2026-12-04, Lane G: `docs/paper_limitations_ai_draft.md`, `docs/paper_ethics_draft.md`) Limitations and AI-use disclosure (include: stale FCC ownership filings after acquisitions and the possible `a_aatc` flag; answer-key corrections caught by the tool, e.g. Apollo/Brightspeed, Searchlight/Consolidated, Verizon–Frontier; alarm labels drafted by Claude under user-set rules and checked in full by the user; one labeler)
+  - [x] (done 2026-12-03/04, Lanes C and G, as bullets) Drafts to finish (Claude, 2026-11-30): `docs/paper_limitations_ai_draft.md`, `docs/paper_ethics_draft.md`; fill each `[USER: …]` placeholder (double-counting wording, AI tools used, IRB/ethics need, dual-use judgment, alarm wording draft vs final, P6–P8 flags), delete `[src: …]` tags, recheck numbers after `metric-fixes` merges
+  - [x] (pointers updated with final numbers 2026-12-04, Lane G) Results: write from `docs/paper_results_pointers.md` (regenerate `paper_tables` first; alarm and over-allocation numbers change after the labeling and the `metric-fixes` merge)
+  - [x] (bullets done 2026-12-04, Lane G; advisor-group check dropped by the user) Related Work: adapt the STIR/SHAKEN paragraph in `docs/related_work_stir_shaken.md`; check whether the paper is from the advisor's group
 - [x] Merge `metric-fixes` after the alarm labeling (merged and pushed 2026-11-30; negative-control report and `paper_tables` regenerated: named-upstream alarm owners 43 → 40, still 48 of 88 FRNs)
 - [x] (drafted 2026-12-01: ctl 1 "Malone, John C" = actual owner, rule 2, same person; ctl 4 John C Malone = stale filing after the user widened rule 1, 2026-12-03; ctl 1 confirmed by the user 2026-12-03) Claude: draft labels under the six rules for the 2 owners `known_parties build` added after the merge: "Malone, John C" (control 1, `frn:0037409745`; likely the same person as the already-labeled John C Malone record, actual owner) and John C Malone (control 4, `frn:0019713957`); then user runs `python -m teleownermap.known_parties check`
 - [x] (done 2026-12-01: note now counts the 42 alarming pairs and says 7 older rows no longer alarm) Claude: fix the alarm table's label note in `paper_tables.py` to count only owners that currently alarm (it says "Of 49 pairs, 47 labeled", but 7 rows no longer alarm after fix A and the labeling changes: Malone's other record in ctl 1, Dondero, Zinterhofer, Washington State Investment Board, Jason Block, GTE Corporation and GTE Mobilnet of Alabama in ctl 13); keep those rows in the CSV for the record; then rerun `paper_tables`
 - [x] (committed 2026-12-03) User: commit the regenerated `results/negative_controls.md`, `results/paper_tables.*` and the 2 new rows in `ground_truth/negative_control_known_parties.csv` (after the two items above)
 - [x] Library API: add `ownership(entity_id, snapshot)` wrapping `from_db.analyze_entity` (built 2026-12-03)
-- [ ] User: P6–P8 publicly-traded quotes (17 in `scripts/check_listing_quotes.py`; research notes with 9 more quotes in gitignored `ground_truth/sources/listing_quotes_p6_p8/`); then Claude notes the sources in `cases.md` and updates ASSUMPTIONS.md's "(open)" on publicly-traded flags
+- [x] (done 2026-12-04: user checked all 17 quotes; Lane G noted sources in `cases.md` and closed ASSUMPTIONS.md's "(open)") User: P6–P8 publicly-traded quotes (17 in `scripts/check_listing_quotes.py`; research notes with 9 more quotes in gitignored `ground_truth/sources/listing_quotes_p6_p8/`); then Claude notes the sources in `cases.md` and updates ASSUMPTIONS.md's "(open)" on publicly-traded flags
 - [x] (done 2026-12-03, Lane B) README: remove the stray `test` line under the title
 
-## Buffer + submission — Nov 29–Dec 7 (draft due Dec 1; final due Dec 7, 17:00)
-- [ ] Spare week for anything that slipped
-- [ ] Submit full draft (Dec 1)
-- [ ] Revise paper; fix slide/paper inconsistencies ($113M vs $133M, "Afron", "O'Conner", "et. al.", Feamster attribution)
-- [ ] Submit final paper (Dec 7, 17:00)
-
 ## Stretch / after deadline
+Deferred from weeks 6–8 on 2026-12-04 (each would change numbers the paper reports, or needs data or user time not available before Dec 7):
+- [ ] NANP label sample: the user labels ~30–50 exact-name OCN links to measure name-only precision (decided 2026-12-04; the paper reports NANP links as unverified, precision not measured)
+- [ ] Rerun full matching with RMD and NANP names (not before Dec 7, decided 2026-12-03)
+- [ ] Revisit cross-source entity-type conflicts and which GLEIF columns staging keeps
+- [ ] RMD: parents/affiliates from each filing's page (user-guided step)
+- [ ] Advisor's extra datasets: FTC and FCC enforcement actions and press releases
+- [ ] Docker: one full real setup run to test it (built 2026-12-04, never run end to end; hours, ~20 GB)
+- [ ] Optional: open FCC 15-104 ¶¶ 14–17 to fill P4 row 7 (and get an FCC "found" de facto control label)
+- [ ] User: review `results/rmd_coverage.md`
+- [ ] Confirm which NANP/OCN source the advisor meant (NANP was built from the NANPA files in `data/snapshots/nanpa/2026-11-23/`)
+
+Earlier stretch items:
 - [ ] Revisit: build the named-upstream view on the unverified-matches view instead of the documented view (decision 2026-11-23)
 - [ ] Revisit: FRN sharing. Filings that list directors and subsidiaries under the filer's own FRN fold them into one entity (Doyon, Limited's FRN, pair 148). Treat such parties as separate entities with "listed under FRN X" as evidence, rebuild, rerun matching and re-label the affected person pairs
 - [ ] Audit-trail export of user match confirmations

@@ -28,7 +28,7 @@ def build(con: duckdb.DuckDBPyConnection,
                    count(DISTINCT entity_id), list(DISTINCT record_id ORDER BY record_id)
             FROM attributes
             WHERE name = ? AND {col} IS NOT NULL
-              AND len(list_filter(?, x -> starts_with(entity_id, x))) > 0
+              AND len(list_filter(?, lambda x: starts_with(entity_id, x))) > 0
             GROUP BY {col}
             HAVING count(DISTINCT entity_id) >= 2
             """,

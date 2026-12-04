@@ -48,13 +48,12 @@
   - `ingest/gleif.py` **[built]**: GLEIF staging (whole golden copy) and `promote()` of chosen LEIs plus their parent chains (called by matching for each FCC entity's GLEIF candidates).
   - `ingest/hashing.py` **[built]**: local address/phone/email standardization and HMAC hashes; per-installation key in `~/.config/teleownermap/hmac.key`.
   - `ingest/_bulk.py` **[built]**: fast, memory-bounded inserts through temporary JSON-lines files in 50k-row batches (row-by-row inserts ran at ~2k rows/s).
-- `tests/` **[built]**: 192 pytest tests for the schema, metrics, database metric views (three views), ground-truth loader, downloads, hashing, all three parsers, exhibits, timing, name normalization, matching runs, labeling, the negative-control and planted-structure tests, the user walk-throughs and the dashboard server.
+- `tests/` **[built]**: 192 pytest tests for the schema, metrics, database metric views (three views), ground-truth loader, downloads, hashing, all three parsers, exhibits, timing, name normalization, matching runs, labeling, the negative-control and planted-structure tests, and the user walk-throughs.
 - `ground_truth/` **[built, public]**: verified cases (`cases.md`), hand-built case graphs (`graphs/*.csv`), the negative-control answer key (`negative_controls.csv`) and the hand-labeled match sample (`match_labels.csv`, entity IDs and notes only). Source documents go in `ground_truth/sources/` (gitignored).
 - `scripts/make_figures.py` **[built]**: paper figures (schema, architecture, pipeline) written as PDF, PNG and SVG to `results/figures/`. The schema figure reads tables and keys from the live DuckDB schema and fails if a table has no position assigned; the architecture and pipeline figures' built/planned labels are set by hand and need updating as stages are built.
-- `dashboard/` **[built, local only]**: a project dashboard for the user and advisors (progress, deadlines, checklist, recent decisions and work, figures, ground-truth split, a Present mode). `serve.py` serves it on localhost (reached through an SSH tunnel) and answers only an allowlist of files, because other users on the shared server can reach localhost ports; it reads the repo's .md files and figures live. See `dashboard/README.md`.
 - `results/`: generated outputs (`dev_cases.md`, `figures/`, `match_model_*.json`, and `match_eval.md` once evaluation runs).
 - `data/` (gitignored): bulk downloads (`snapshots/`), imported exhibits (`fcc_exhibits/`) and the local database `teleownermap.duckdb`.
-- `docs/`: plan, decisions, work log, data model, the dashboard pitch (`overview.md`), this file.
+- `docs/`: plan, decisions, work log, data model, this file.
 - `.github/workflows/lint.yml`: CI.
 
 ## Data storage
@@ -98,7 +97,7 @@
   - `pymupdf>=1.24`: exhibit PDF text extraction (pip-only install; AGPL-3.0 like this project).
 - **System tool**: `curl` for FCC downloads (ships with macOS, Windows 10+ and most Linux).
   - `networkx>=3.3`: declared but **not currently imported anywhere**; traversal is hand-written (see open questions).
-- **Standard library** used heavily: `dataclasses`, `csv`, `zipfile`, `hashlib`/`hmac` (fingerprints and keyed hashes), `urllib`, `subprocess`, `itertools`, `collections`, `pathlib`, `datetime`, `calendar`, `unicodedata`; the dashboard server uses only `http.server`.
+- **Standard library** used heavily: `dataclasses`, `csv`, `zipfile`, `hashlib`/`hmac` (fingerprints and keyed hashes), `urllib`, `subprocess`, `itertools`, `collections`, `pathlib`, `datetime`, `calendar`, `unicodedata`.
 - **Development tools** (`[dev]` extra): `pytest>=8` for tests, `ruff>=0.6` for linting and formatting.
 - **Figures** (`[figures]` extra): `matplotlib>=3.8`, used only by `scripts/make_figures.py`, not by the library.
 - **Build**: `hatchling` backend, wheel built from `src/teleownermap`.
@@ -107,7 +106,7 @@
 
 ## Code standards, testing and CI
 - Python ≥ 3.11; ruff with a 100-character line length and rule sets E, F, I (import order), B (bugbear) and UP (pyupgrade).
-- Tests verify metrics and timing percentiles against hand-computed examples (including cross-holding loops, nominees, ranges and over-allocation), schema constraints (that bad rows are rejected), the ground-truth loader, downloads against a local test server (both clients, refusal handling), and each parser on small hand-made files, including privacy checks that no plain personal address, phone, email or demographic field reaches the database. Matching tests cover name normalization, small end-to-end Splink runs (evidence rows summing to the match weight, contact-only pairs kept out of "possibly same"), the labeling sample and evaluation, and both metric views. Dashboard tests check the allowlist, including path traversal and symlinks.
+- Tests verify metrics and timing percentiles against hand-computed examples (including cross-holding loops, nominees, ranges and over-allocation), schema constraints (that bad rows are rejected), the ground-truth loader, downloads against a local test server (both clients, refusal handling), and each parser on small hand-made files, including privacy checks that no plain personal address, phone, email or demographic field reaches the database. Matching tests cover name normalization, small end-to-end Splink runs (evidence rows summing to the match weight, contact-only pairs kept out of "possibly same"), the labeling sample and evaluation, and both metric views.
 - Local commands: `.venv/bin/pytest -q`, `.venv/bin/ruff check .`, `.venv/bin/ruff format`.
 - GitHub Actions runs `ruff check` and `ruff format --check` (Python 3.11) and the test suite (Python 3.11 and 3.13) on every push and pull request. A fresh CI install picks up the newest DuckDB (2.0.0 since 2026-11-09), which is how the 2.0 incompatibilities were found.
 
@@ -123,7 +122,6 @@
 - The HMAC key is random per installation, stored outside the database with user-only permissions **[built]**.
 - No search history, click tracking or web-server access logs; only deliberate user decisions are stored, locally and encrypted **[planned]**.
 - Matching reads only keyed hashes of addresses, phones and emails, never plain values **[built]**; the hand-labeling file holds entity IDs and notes, never names or personal details, because it is public **[built]**.
-- The project dashboard binds to localhost and serves an allowlist of files, never the database or `ground_truth/sources/` **[built]**.
 - Bulk downloads are preferred over per-entity live lookups; the exhibit guide shows the live-lookup warning before its link to the FCC filing **[built]**. Downloads identify the tool honestly and stop on refusal **[built]**.
 - A short threat model will be written, including that adversaries can use the open method too **[planned]**.
 

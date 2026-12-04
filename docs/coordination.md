@@ -86,7 +86,23 @@ Deliverables: the files above, a "Docker" step in `SETUP.md`, a decision/methodo
 **Status:** done 2026-12-04 (session 2). Not tested: a full real setup run (hours, ~20 GB; would lock the main DB if pointed at `data/`).
 **Ready to commit:** `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `docker/setup.sh`, `.gitignore` (`secrets/`, `docker-results/`), `SETUP.md` (new step 10 only), `webapp/app.py` (missing-database message), `tests/test_webapp.py` (+ Lane I bullets in `docs/decisions.md`, `docs/methodology.md`, `docs/plan.md`)
 
-## Proposed for after the deadline (user to confirm)
+### Lane J — RMD name matching (staging) + NANP/RMD label sample (2026-12-04, today only)
+**Owner:** session 1 — **PAUSED 2026-12-04** by the user; pick up later today. **If the user's labeling doesn't happen today, drop it** (back to Stretch); Dec 5 is writing only.
+**Owns:** new `src/teleownermap/matching/rmd.py` (+ tests), new `data/rmd_staging.duckdb` (gitignored), new `results/rmd_matching.md`, a label sample for NANP + RMD links (new `ground_truth/staging_match_labels.csv`); reads the main DB read-only. No existing results file or paper number changes.
+**Decided (docs/decisions.md, 2026-12-04):** match all 11,593 RMD providers, headline the 9,563 whose FRN has no FCC records; reuse the saved models (`results/match_model_org_fcc.json` for RMD→FCC, `match_model_org_gleif.json` for RMD→GLEIF), no retraining, 0.9 rank-1 threshold, plus an exact-cleaned-name count; label sample = random 30 NANP exact-name links + random 30 RMD links at score ≥ 0.9.
+**Found so far (nothing built yet):**
+- RMD names and contacts live on the same `frn:` entities as FCC data; select them by `records.source_id = 'fcc_rmd/2026-11-23/Robocall_Mitigation_Database'`. Provider entities: 11,326 company, 192 unclassified, 19 government; the 11,097 `person` entities are contact people (leave out).
+- RMD attributes: names 29,529 (incl. DBA/previous); company address (not sensitive) 11,572, 9,404 with full/ZIP/city hashes; sensitive addresses 11,087 (contact people's, likely); phones 22,192 (sensitive, `hmac_full` only, no email). Check which entity each phone hangs on before using it.
+- FCC and GLEIF sides: reuse the November inputs still in the main DB, `match_input_fcc_org` (96,288 rows, built before the RMD import, so no RMD names) and `match_input_gleif`; same columns as `matching/prepare.py COLUMNS`.
+- Saved org_fcc model is `dedupe_only` with `l.entity_id <> r.entity_id` in its blocking rules (keep: skips a provider's own FRN) and a `contact` comparison; switch `link_type` to `link_only` for RMD→FCC. org_gleif is already `link_only` with an `address` comparison. Saved priors kept as-is (note it in the report).
+**To do:**
+1. `matching/rmd.py` mirroring `matching/nanp.py` (attach main read-only as `m`; build `rmd_input` from RMD records with `normalize_company` names + hashes in `COLUMNS` layout; load each saved model JSON into a Linker over (`rmd_input`, `m.match_input_fcc_org` / `m.match_input_gleif`); predict at match weight ≥ 0; keep top 5 per provider; store `rmd_match_links` / `rmd_match_evidence` in `data/rmd_staging.duckdb`; record a `runs` row).
+2. Report `results/rmd_matching.md`: providers with candidates and with a rank-1 link ≥ 0.9, exact-name links, split by FCC vs GLEIF and by "FRN already in FCC data" (rmd_coverage's flag) vs not; all unverified.
+3. Label sample: draw 30 + 30 (seeded) into `ground_truth/staging_match_labels.csv` (entity IDs only); reuse `matching/label.py` (`LabelSession`, `describe`, `render_record`, `shared_hashes`; add a render hook to `label_cli`), with an OCN describe from the NANP staging file; precision with Wilson intervals; add the NANP precision to `results/nanp_coverage.md`.
+4. Tests, `.gitignore` for the staging file, decisions/methodology bullets, hand-off numbers to the user (paper use only if the user asks).
+**Ready to commit:** —
+
+## After the deadline (in `docs/plan.md` Stretch since 2026-12-04)
 Not planned for Dec 4–7, because each would change numbers the paper reports or needs data or user time we don't have:
 - Revisit cross-source entity-type conflicts and which GLEIF columns staging keeps (week 6).
 - Rerun full matching with RMD and NANP names (already decided 2026-12-03: not before Dec 7).
@@ -96,9 +112,11 @@ Not planned for Dec 4–7, because each would change numbers the paper reports o
 
 ## Running now
 (heavy jobs: `session N — what — started HH:MM`)
+- session 2 — verification rerun of negative controls + RMD coverage, DB read-only, output to scratchpad (no results/ change) — started 09:03
 
 ## Requests (to another lane)
 (`from lane X to lane Y: …`)
+- from session 2 to lanes A and E (2026-12-04, cosmetic, numbers unaffected): reruns aren't byte-reproducible. (1) `negative_controls.entity_names` uses `mode(value)`, which picks arbitrarily among tied names, so e.g. frn:0026351536 prints as "Redwood Cable Holdings, LLC" or "R. Alan Butler" and capitalization flips ("ROBERT E HAVER"); `api.NAME_ORDER` is a deterministic order you could reuse. (2) Controllers at equal hops are listed in varying order in `negative_controls.md` (and its first-5 truncation) and `case_study.md`; sorting by (hops, name) would fix it. Verified 2026-12-04: rerunning negative controls, scores, RMD coverage, planted, case study and paper tables into a scratch folder changes no count, rate or share, only these names and orders.
 - ~~from lane I to lane H~~ **done by lane H 2026-12-04** (README Docker line; step 10 kept where it is): Docker is done; please add a short Docker line to the README quick start pointing to `SETUP.md` step 10 (`mkdir -p data secrets docker-results`, `docker compose run --rm setup` once, then `docker compose up` and open the printed link). Step 10 is appended after your Troubleshooting step so your numbering is unchanged; renumber or move it if you prefer.
 - ~~from lane F to lane G (2026-12-04)~~ **done by lane G 2026-12-04**: stale spots session 2 found in `ASSUMPTIONS.md` on 2026-12-03, for your item 5: (a) "Parties a source doesn't classify … are treated as final owners" needs the exception that the licensee being analyzed is walked like a company; (b) the Form 602 named-upstream bullet lacks rule A (drop repeated named links) and "a repeated stake is counted once"; (c) Known limitations lacks "results at past dates use present-day filings" (C/P date-aware rule dropped); (d) no negative-control evaluation section (>10% alarm threshold, labeling rules 1–6, FRN counting, control 7 answer-key update), parallel to §5b planted.
 
@@ -110,6 +128,5 @@ Not planned for Dec 4–7, because each would change numbers the paper reports o
 
 ## Waiting on the user
 - Commit the round 1 leftovers listed under Lanes F and G (Lane H committed in e775a4b) (plus their bullets in `docs/decisions.md`, `docs/methodology.md`, and this file), so round 2 starts clean.
-- Confirm the "after the deadline" list above.
-- Review `ASSUMPTIONS.md` (after Lane G's update), `results/rmd_coverage.md`, the dashboard pitch in `docs/overview.md`.
-- Revise the paper and submit the final (Dec 7, 17:00).
+- Review `ASSUMPTIONS.md` (after Lane G's update). (`results/rmd_coverage.md` review moved to after the deadline, `docs/plan.md` Stretch.)
+- Submit the final (Dec 7, 17:00).

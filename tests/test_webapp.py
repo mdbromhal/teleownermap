@@ -78,21 +78,40 @@ def test_entity_and_ownership_with_graph_and_evidence(client):
 
 
 def test_flow_upper_bounds_and_trimming():
-    stakes = [Stake("A", "L", 0.6, 0.6), Stake("B", "L", 0.005, 0.005),
-              Stake("C", "A", 0.5, 0.5), Stake("A", "C", 1.0, 1.0)]  # loop A <-> C
+    stakes = [
+        Stake("A", "L", 0.6, 0.6),
+        Stake("B", "L", 0.005, 0.005),
+        Stake("C", "A", 0.5, 0.5),
+        Stake("A", "C", 1.0, 1.0),
+    ]  # loop A <-> C
     f = api.flow_upper_bounds(stakes, "L")
     assert f["L"] == 1.0 and f["A"] == pytest.approx(1.0) and f["B"] == pytest.approx(0.005)
     assert 0.29 <= f["C"] <= 0.5  # bounded, and the loop terminates
 
 
 def _node(i, role="controller"):
-    return {"id": i, "name": i.upper(), "type": "person", "role": role, "flow_ub": None,
-            "end_share": None, "control_hops": 1, "without_equity": True}
+    return {
+        "id": i,
+        "name": i.upper(),
+        "type": "person",
+        "role": role,
+        "flow_ub": None,
+        "end_share": None,
+        "control_hops": 1,
+        "without_equity": True,
+    }
 
 
 def _edge(src, dst, kind="control"):
-    return {"source": src, "target": dst, "kind": kind, "share": [0, 0], "rel_ids": [f"r{src}"],
-            "notes": [], "proposed": False}
+    return {
+        "source": src,
+        "target": dst,
+        "kind": kind,
+        "share": [0, 0],
+        "rel_ids": [f"r{src}"],
+        "notes": [],
+        "proposed": False,
+    }
 
 
 def test_more_than_five_control_only_parties_become_one_node():

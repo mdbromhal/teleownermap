@@ -738,7 +738,7 @@ def main() -> None:
         ("pipeline", pipeline_figure),
     ):
         fig = make()
-        # pdf for the paper, png for slides, svg for the dashboard (dashboard/index.html)
+        # pdf for the paper, png for slides, svg for the web
         for ext in ("pdf", "png", "svg"):
             fig.savefig(OUT_DIR / f"{name}.{ext}", dpi=300)
         plt.close(fig)

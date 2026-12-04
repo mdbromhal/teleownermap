@@ -10,7 +10,8 @@ Bullet notes to write from (2026-12-03). Numbers from `results/paper_tables.md`.
 - Licensees holding only microwave / amateur / GMRS / ship / aircraft / private land-mobile licenses are not loaded.
 - RMD export has no parent/affiliate fields (only on each filing's web page; not ingested).
 - NANP OCN data (2,946 OCN companies, 205,414 number blocks) imported only into a separate staging file; not in the main DB or any other result.
-- Exact cleaned-name links for 2,567 of 2,946 OCN companies (87.1%, holding 91.3% of assigned blocks); all unverified, precision not measured.
+- Exact cleaned-name links for 2,567 of 2,946 OCN companies (87.1%, holding 91.3% of assigned blocks); unverified apart from the hand-labeled sample.
+- Exact-name precision 30/30 (95% CI 89–100%): exact-name links only, sampled per OCN, one labeler (`results/nanp_coverage.md`).
 
 **Ownership filings**
 - FCC's bulk ownership file holds almost only each filer's newest Form 602 (15,927 filings for 15,749 filers), so past ownership can't be rebuilt from bulk data.
@@ -38,6 +39,10 @@ Bullet notes to write from (2026-12-03). Numbers from `results/paper_tables.md`.
 - Conservative: most company candidates below 0.9 were the same entity; the "unverified matches" view catches under half of FCC duplicates.
 - Recall only over pairs proposed by blocking, so a renamed company with a different first word and address is never scored.
 - Bias: entities with many names get more chances; transliterated/common names.
+- RMD name matching: precision at ≥ 0.9 is 26/30 = 87% (95% CI 70–95%), one labeler (`results/rmd_matching.md`).
+- All 4 wrong RMD links point to FCC entities (`ground_truth/staging_match_labels.csv`).
+- 3 of the 4 are related companies: parent/subsidiary, "I" vs "II", sold and renamed; 1 has different names.
+- RMD exact-name counts (1,168 new / 2,136 all providers) are "same name, not verified": the labels cover only the ≥ 0.9 tier.
 
 **Shared FRNs**
 - Some filings put directors/subsidiaries under the filer's own FRN, so they fold into the filer (Doyon, Limited: ~50 names, typed "person").

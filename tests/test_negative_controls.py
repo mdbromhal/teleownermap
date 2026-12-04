@@ -2,7 +2,14 @@
 
 import datetime as dt
 
-from teleownermap.negative_controls import ControlFrn, _core, load, named_upstream, run
+from teleownermap.negative_controls import (
+    ControlFrn,
+    _core,
+    entity_names,
+    load,
+    named_upstream,
+    run,
+)
 from teleownermap.schema import connect
 
 SNAP = dt.date(2026, 10, 25)
@@ -134,3 +141,23 @@ def test_proposed_use_names_the_view():
     assert proposed_use(doc, "frn:1", FilingRule()) == "documented"
     assert proposed_use(doc, "frn:1", FilingRule(p_only_filers=frozenset({"frn:1"}))) == "licensee"
     assert proposed_use({"documented": R(())}, "frn:1", FilingRule()) == "no"
+
+
+def test_entity_names_picks_newest_dated_name_then_most_records_then_alphabetical():
+    con = _db()
+    con.execute("INSERT INTO entities (entity_id, entity_type) VALUES ('frn:9', 'company')")
+    for aid, eid, name, since in (
+        ("x1", "frn:1", "Lic Old LLC", dt.date(2010, 1, 1)),  # newest dated name wins
+        ("x2", "frn:1", "Lic New LLC", dt.date(2020, 1, 1)),
+        ("x3", "frn:2", "Mid Holdings LLC", None),  # 2 records beat 1
+        ("x4", "frn:2", "AAA Mid", None),
+        ("x5", "frn:9", "Zeta", None),  # tie on count: alphabetical
+        ("x6", "frn:9", "Alpha", None),
+    ):
+        con.execute(
+            "INSERT INTO attributes (attribute_id, entity_id, name, value, valid_from, record_id) "
+            "VALUES (?, ?, 'name', ?, ?, 'r')",
+            [aid, eid, name, since],
+        )
+    names = entity_names(con, ["frn:1", "frn:2", "frn:9"])
+    assert names == {"frn:1": "Lic New LLC", "frn:2": "Mid Holdings LLC", "frn:9": "Alpha"}

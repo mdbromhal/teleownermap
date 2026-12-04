@@ -58,7 +58,9 @@ A reference to the method as it stands (2026-12-04), organized by topic. For the
 **NANP (OCN)** (`results/nanp_coverage.md`)
 - 205,414 central office codes; 2,946 OCN companies, one entity each.
 - Same names across OCNs linked as evidence, not merged.
-- Exact cleaned-name links to FCC/RMD/GLEIF for 2,567 OCN companies (87.1%; 91.3% of assigned blocks); unverified, precision not measured.
+- Exact cleaned-name links to FCC/RMD/GLEIF for 2,567 OCN companies (87.1%; 91.3% of assigned blocks); unverified apart from the labeled sample.
+- Hand-labeled sample: 30 linked OCNs drawn at random, one exact-name partner each (seed 1204); one labeler, scores hidden.
+- Exact-name precision 30/30 = 100% (95% CI 89–100%, Wilson).
 
 **Exhibits**
 - FCC blocks automated download → guided manual import.
@@ -92,7 +94,11 @@ A reference to the method as it stands (2026-12-04), organized by topic. For the
 - Candidates need name JW ≥ 0.88. Shared contacts go in a separate table (`shared_contacts`) as relationship evidence, not identity.
 - Threshold 0.9, fixed before labeling.
 - FRNs with unrelated names flagged (`frn_name_conflicts`); 20,813 of 90,180 FRNs have >1 name.
-- RMD names not yet matched (matching not rerun after the import).
+- RMD names not in the main matching run (not rerun after the import); matched separately in a staging file:
+  - Saved November FCC and GLEIF models reused, no retraining; main DB read-only (`data/rmd_staging.duckdb`).
+  - Pairs kept at match weight ≥ 0, top 5 per provider and target; never the provider's own FRN; threshold 0.9.
+  - Exact-name pairs counted separately before scoring ("same name, not verified").
+  - Precision: 30 random rank-1 links ≥ 0.9, FCC and GLEIF pooled (seed 1204), one labeler: 26/30 = 87% (95% CI 70–95%). (`results/rmd_matching.md`)
 
 **Match evaluation** (`results/match_eval.md`)
 - 206 seeded pairs across 11 strata; one labeler; scores hidden; two rounds (unsure pairs revisited with filing dates and name years).

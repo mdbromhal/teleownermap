@@ -199,6 +199,10 @@ class LabelSession:
     def forward(self) -> None:
         self.pos = min(len(self.order), self.pos + 1)
 
+    def refresh(self) -> bool:
+        """Called at the end of the list; True if more pairs were queued (none here)."""
+        return False
+
 
 # -- showing a pair ---------------------------------------------------------------------
 
@@ -391,17 +395,23 @@ def render_pair(con: duckdb.DuckDBPyConnection, session: LabelSession) -> str:
 
 
 def label_cli(con: duckdb.DuckDBPyConnection, path: Path = LABELS_PATH, ask=input,
-              review: bool = False) -> None:  # fmt: skip
+              review: bool = False, *, render=render_pair, intro: str = INTRO,
+              session: LabelSession | None = None,
+              again_cmd: str = "label", next_hint: str | None = None) -> None:  # fmt: skip
     """Terminal labeling: one pair at a time, answer then optional note, saved at once.
-    `review`: round two over the pairs answered "unsure" or skipped."""
-    session = LabelSession(path, review=review)
-    print(INTRO)
+    `review`: round two over the pairs answered "unsure" or skipped. The keyword arguments
+    let another sample reuse this loop (`staging_label`): `render(con, session)` draws a
+    pair, `session` replaces the default `LabelSession(path, review)`."""
+    session = session or LabelSession(path, review=review)
+    next_hint = next_hint or ("Next: python -m teleownermap.matching evaluate (or label "
+                              "--review for another round)")  # fmt: skip
+    print(intro)
     if review:
         print(f"ROUND TWO: {len(session.order)} pairs you answered UNSURE or skipped. Answer "
               "s/d/u again;\nEnter at the note prompt keeps your first-round note.\n")  # fmt: skip
     ask("Press Enter to start. ")
-    while not session.finished:
-        print(render_pair(con, session))
+    while not session.finished or session.refresh():
+        print(render(con, session))
         while True:
             key = ask("Same legal entity?  s = same, d = different, u = unsure "
                       "(b = back, n = skip, h = help, q = quit): ").strip().lower()[:1]  # fmt: skip
@@ -410,9 +420,10 @@ def label_cli(con: duckdb.DuckDBPyConnection, path: Path = LABELS_PATH, ask=inpu
             print("  Please type s, d, u, b, n, h or q and press Enter.")
         if key == "q":
             again = (
-                ("`label --review` again to continue (it restarts at the first pair still unsure)")
+                f"`{again_cmd} --review` again to continue (it restarts at the first pair "
+                "still unsure)"
                 if review
-                else "`label` again to continue where you left off"
+                else f"`{again_cmd}` again to continue where you left off"
             )
             print(f"\nSaved. {session.done} of {len(session.rows)} labeled. Run {again}.")
             return
@@ -431,8 +442,7 @@ def label_cli(con: duckdb.DuckDBPyConnection, path: Path = LABELS_PATH, ask=inpu
             print(f"  Saved: {ANSWERS[key].upper()}" + (f'  note: "{note}"' if note else ""))
     left = sum(r["label"] in ("", "unsure") for r in session.rows)
     print(f"\nEnd of the list. {session.done} of {len(session.rows)} labeled, {left} unsure "
-          "or skipped.\nNext: python -m teleownermap.matching evaluate (or label --review "
-          "for another round)")  # fmt: skip
+          f"or skipped.\n{next_hint}")  # fmt: skip
 
 
 # -- accuracy ---------------------------------------------------------------------------

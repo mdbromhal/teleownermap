@@ -17,6 +17,8 @@ of drawing a partial figure.
 - planted: plants found per pattern and view, against the expected count.
 - match_precision: precision of accepted matches and share of same-entity pairs below the
   threshold, with 95% Wilson intervals.
+- staging_links: NANP and RMD name links to FCC/GLEIF companies: share linked and hand-label
+  precision with 95% Wilson intervals (numbers parsed as for the `tab:staging-links` table).
 """
 
 from __future__ import annotations
@@ -571,12 +573,68 @@ def negative_controls_figure():
     return fig
 
 
+# --- NANP and RMD name links ------------------------------------------------------------------
+
+
+def staging_links_figure():
+    from teleownermap.paper_tables import staging_link_facts
+
+    f = staging_link_facts((RESULTS / "nanp_coverage.md").read_text(),
+                           (RESULTS / "rmd_matching.md").read_text())  # fmt: skip
+    n, r = f["nanp"], f["rmd"]
+    rows = [  # (label, [(share, color, text)], precision or None)
+        ("NANP OCN companies,\nexact cleaned name",
+         [(n["share"], BLUE, f"{n['share']:.1%}")], n["precision"]),
+        ("RMD providers,\nrank-1 score ≥ 0.9",
+         [(r["new"]["rank1"][1], BLUE, f"{r['new']['rank1'][1]:.1%} new"),
+          (r["all"]["rank1"][1], SEQ[2], f"{r['all']['rank1'][1]:.1%} all")], r["precision"]),
+        ("RMD providers,\nexact name, any score",
+         [(r["new"]["exact"][1], BLUE, f"{r['new']['exact'][1]:.1%} new")], None),
+    ]  # fmt: skip
+    fig, axes = plt.subplots(1, 2, figsize=(6.0, 0.42 * len(rows) + 1.05), sharey=True)
+    h = fig.get_figheight()
+    fig.subplots_adjust(left=0.2, right=0.98, wspace=0.12, top=1 - 0.5 / h, bottom=0.42 / h)
+    cov, prec = axes
+    for i, (_, bars, p) in enumerate(rows):
+        y = len(rows) - 1 - i
+        k = len(bars)
+        for j, (share, color, text) in enumerate(bars):
+            yy = y + (0.13 - 0.26 * j if k > 1 else 0)
+            cov.barh(yy, share, height=0.5 / k, color=color)
+            cov.text(share + 0.015, yy, text, va="center", fontsize=6.3, color=INK)
+        if p is None:
+            prec.text(0.02, y, "not measured", va="center", fontsize=6.5, color=MUTED)
+            continue
+        prec.plot([p["lo"], p["hi"]], [y, y], color=BLUE, linewidth=2, solid_capstyle="round")
+        prec.plot([p["p"]], [y], "o", color=BLUE, markersize=5, markeredgecolor=SURFACE,
+                  markeredgewidth=1.2)  # fmt: skip
+        edge = p["p"] > 0.9  # keep the label inside the axes
+        prec.text(p["p"] + (0.01 if edge else 0), y + 0.22, f"{p['k']}/{p['n']} = {p['p']:.0%}",
+                  ha="right" if edge else "center", va="bottom", fontsize=6.5,
+                  color=INK)  # fmt: skip
+    for ax, title in ((cov, "Share linked (unverified)"),
+                      (prec, "Precision: linked pairs that are\nthe same company")):  # fmt: skip
+        ax.set_xlim(0, 1.02)
+        ax.set_xticks([0, 0.25, 0.5, 0.75, 1])
+        ax.set_xticklabels(["0%", "25%", "50%", "75%", "100%"])
+        ax.set_title(title, fontsize=6.8, color=INK, loc="left")
+        recessive(ax)
+    cov.set_yticks(range(len(rows)))
+    cov.set_yticklabels([lbl for lbl, *_ in reversed(rows)])
+    cov.set_ylim(-0.6, len(rows) - 0.2)
+    fig.supxlabel("\"new\" = RMD providers whose FRN was not in the database before; "
+                  "precision with 95% Wilson interval (30 hand labels each)", fontsize=6.3,
+                  color=MUTED, y=0.02)  # fmt: skip
+    return fig
+
+
 FIGURES = {
     "dev_cases": dev_cases_figure,
     "negative_controls": negative_controls_figure,
     "rmd_coverage": rmd_coverage_figure,
     "planted": planted_figure,
     "match_precision": match_precision_figure,
+    "staging_links": staging_links_figure,
 }
 
 

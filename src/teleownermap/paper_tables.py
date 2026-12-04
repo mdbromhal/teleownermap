@@ -348,6 +348,95 @@ def rmd(text: str) -> Table:
     )  # fmt: skip
 
 
+_PREC = re.compile(r"Precision \(unsure left out\): (\d+)/(\d+) = (\d+)% \(95% CI (\d+)%–(\d+)%\)")
+_GROUP = re.compile(r"^## (.+?): ([\d,]+) providers \(([\d,]+) matched")
+_COUNT = re.compile(r"^([\d,]+) \((\d+(?:\.\d+)?)%\)")
+
+
+def _int(s: str) -> int:
+    return int(s.replace(",", ""))
+
+
+def _precision(text: str, heading: str) -> dict:
+    """{k, n, p, lo, hi} (fractions) from a staging_eval section after `heading`."""
+    m = _PREC.search(text[text.index(heading) :])
+    if not m:
+        raise ValueError(f"no precision line after {heading!r}")
+    k, n, p, lo, hi = (int(g) for g in m.groups())
+    return {"k": k, "n": n, "p": p / 100, "lo": lo / 100, "hi": hi / 100}
+
+
+def _count(cell: str) -> tuple[int, float]:
+    m = _COUNT.match(_plain(cell))
+    if not m:
+        raise ValueError(f"not a count with a share: {cell!r}")
+    return _int(m.group(1)), float(m.group(2)) / 100
+
+
+def staging_link_facts(nanp_text: str, rmd_text: str) -> dict:
+    """The NANP and RMD linking numbers the paper reports, read from their reports."""
+    _, rows = md_table(nanp_text, "### Exact cleaned name")
+    any_row = next(r for r in rows if r[0].startswith("Any FCC"))
+    _, held = md_table(nanp_text, "## What the file holds")
+    ocns = _int(next(r for r in held if "OCN companies" in r[0])[1])
+    linked, share = _count(any_row[1])
+    _, blocks = _count(any_row[2])
+    facts = {"nanp": {"linked": linked, "total": ocns, "share": share, "blocks": blocks,
+                      "precision": _precision(nanp_text, "## Precision")}}  # fmt: skip
+    groups = {}
+    for line in rmd_text.splitlines():
+        m = _GROUP.match(line)
+        if m:
+            header, rows = md_table(rmd_text, line)
+            row = next(r for r in rows if r[0] == "FCC or GLEIF")
+            col = {h: i for i, h in enumerate(header)}
+            groups[m.group(1)] = {
+                "total": _int(m.group(2)), "matched": _int(m.group(3)),
+                "rank1": _count(row[col["Rank-1 score ≥ 0.9"]]),
+                "exact": _count(row[next(i for h, i in col.items()
+                                         if h.startswith("Exact-name partner"))]),
+            }  # fmt: skip
+    new = next(v for k, v in groups.items() if k.startswith("FRN not in the database"))
+    every = next(v for k, v in groups.items() if k.startswith("All RMD providers"))
+    facts["rmd"] = {"new": new, "all": every, "precision": _precision(rmd_text, "## Precision")}
+    return facts
+
+
+def staging_links(nanp_text: str, rmd_text: str) -> Table:
+    f = staging_link_facts(nanp_text, rmd_text)
+    n, r = f["nanp"], f["rmd"]
+
+    def prec(d: dict) -> str:
+        return f"{d['k']}/{d['n']} = {d['p']:.0%} ({d['lo']:.0%}–{d['hi']:.0%})"
+
+    def of(c: tuple[int, float], d: int, label: str) -> str:
+        return f"{c[0]:,} of {d:,} {label} ({c[1]:.1%})"
+
+    new, every = r["new"], r["all"]
+    return Table(
+        "tab:staging-links", "Linking NANP code holders and RMD voice providers to FCC and "
+        "GLEIF companies by name (staging files; unverified except where a precision is "
+        "given).",
+        ["Source", "Link rule", "Linked", "Precision (95% CI)"],
+        [["NANP (OCN companies)", "Exact cleaned name",
+          f"{n['linked']:,} of {n['total']:,} ({n['share']:.1%}); {n['blocks']:.1%} of "
+          "assigned number blocks", prec(n["precision"]) + ", per OCN"],
+         ["RMD providers", "Rank-1 score ≥ 0.9",
+          of(new["rank1"], new["matched"], "new") + "; "
+          + of(every["rank1"], every["matched"], "all"),
+          prec(r["precision"]) + ", all providers pooled"],
+         ["RMD providers", "Exact cleaned name, any score",
+          of(new["exact"], new["matched"], "new"), "not measured"]],
+        [f"Hand labels by one labeler; 95% Wilson intervals. \"New\" = FRN not in the "
+         f"database before the RMD import ({new['total']:,} providers, {new['matched']:,} "
+         "with a usable name); \"all\" = every RMD provider with a usable name, not typed "
+         "as a person. RMD links use the saved November matching models without "
+         "retraining. Exact-name counts are same-name pairs, not verified to be the same "
+         "company. NANP's exact-name sample draws one partner per OCN."],
+        wide=True,
+    )  # fmt: skip
+
+
 # --- Output ---------------------------------------------------------------------------
 
 _TEX = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "#": r"\#", "_": r"\_",
@@ -412,7 +501,9 @@ def build(db: Path | None = DEFAULT_DB) -> list[Table]:
         negative_controls(neg),
         alarms(neg, con),
         rmd((RESULTS / "rmd_coverage.md").read_text()),
-    ]
+        staging_links((RESULTS / "nanp_coverage.md").read_text(),
+                      (RESULTS / "rmd_matching.md").read_text()),
+    ]  # fmt: skip
     if con is not None:
         tables.append(held_out_tool(con))
     return tables

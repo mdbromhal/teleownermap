@@ -198,6 +198,27 @@ One row per central office code in a snapshot. An OCN names the code holder; tho
 ### `nanp_match_links`, `nanp_match_evidence` (staging file only)
 NANP-only Splink run (`python -m teleownermap.matching.nanp run`): OCN entity against FRN or GLEIF entity, top 5 per OCN, unverified. Same meaning as `match_links` / `match_evidence`, plus `source_b` (`frn` or `gleif`) and the cleaned names of the best-scoring pair; `entity_b` has no foreign key because the FRN/LEI entities live in the main database. Moved into `match_links` when the NANP import is merged.
 
+## RMD name matching (staging file `data/rmd_staging.duckdb`, 2026-12-04)
+Written by `python -m teleownermap.matching.rmd run`, with the main database attached read-only; nothing here is in the main database, and the file is gitignored. All links are unverified "possibly same" candidates.
+
+### `rmd_providers`
+| Column | Meaning |
+|---|---|
+| entity_id | `frn:` entity in the main database (one row per RMD provider, `rmd_coverage`'s definition) |
+| entity_type | The provider entity's type |
+| is_foreign | RMD foreign-provider flag |
+| in_db_before | FRN also in FCC bulk files or GLEIF ("already in our database") |
+| matched | FALSE when left out of matching (person-typed or no usable name) |
+
+### `rmd_match_links`, `rmd_match_evidence`
+Same meaning as `match_links` / `match_evidence`, with `entity_a` = the RMD provider and `entity_b` = an `frn:` or `lei:` entity in the main database (no foreign key, as for NANP); `target` (`fcc` or `gleif`; the label CSV writes `frn` for `fcc`); `rank` per (provider, target), top 5 kept; `name_a`, `name_b` (cleaned names of the best-scoring name pair); `exact_name` (some cleaned name identical on both sides). A `runs` row records each run (model versions, counts).
+
+### `rmd_exact_names`
+Every (provider, FRN/LEI entity) pair with an identical cleaned name, found before scoring and before the match-weight-0 cut, never the provider's own FRN: `entity_a`, `entity_b`, `target` (`fcc` or `gleif`), `name_core` (one shared cleaned name, the first if several). Exact-name counts come from here, not from `rmd_match_links.exact_name`, because the cut drops most exact-name pairs (the saved priors are low).
+
+## Staging label file (`ground_truth/staging_match_labels.csv`, 2026-12-04)
+One CSV for both staging samples, entity IDs only (no names or contact details). Columns in order: `sample` (`nanp` or `rmd`), `pair_id` (`nanp-01`…, `rmd-01`…; row order = labeling order), `left_id` (`ocn:…` or the RMD provider's `frn:…`), `right_id` (`frn:…` or `lei:…`), `right_source` (`frn` or `gleif`), `score` (Splink probability, 6 decimals, blank if none), `exact_name` (`true`/`false`), `label` (blank, `same`, `different`, `unsure`), `note`, `labeled_at` (UTC ISO). Read by `matching.staging_eval`.
+
 ## Computed on top (rebuildable)
 
 ### `evidence`

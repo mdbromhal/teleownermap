@@ -14,6 +14,7 @@ from pathlib import Path
 
 import duckdb
 
+from teleownermap.matching import staging_eval
 from teleownermap.matching.run import UNVERIFIED_THRESHOLD
 from teleownermap.schema import connect_nanp
 
@@ -73,6 +74,13 @@ def _coverage(con: duckdb.DuckDBPyConnection, pairs: str, assigned: int, ocns: i
         """).fetchone()
         rows.append((label, _pct(n_ocn, ocns), _pct(n_blocks, assigned)))
     return rows
+
+
+def _precision(labels: Path | None = None) -> list[str]:
+    """The NANP sample's precision lines, once every row is labeled (staging_eval)."""
+    labels = labels or staging_eval.LABELS
+    r = staging_eval.evaluate(staging_eval.read(labels)).get("nanp") if labels.exists() else None
+    return staging_eval.section(r) if r else ["- Pending: no labeled sample yet."]
 
 
 def write_report(staging: Path, main: Path, out: Path) -> str:
@@ -199,13 +207,15 @@ def write_report(staging: Path, main: Path, out: Path) -> str:
                 f"### Splink, name only (model `{version}`, unverified)",
                 "",
                 "NANPA's file has no address, phone or email, so a pair is scored on its "
-                "name and legal form alone. Precision of name-only links has not been "
-                'measured; every link is an unverified "possibly same" candidate. '
+                "name and legal form alone. Precision of these Splink candidates has not been "
+                "measured (exact-name links: see the precision section below); every link "
+                'is an unverified "possibly same" candidate. '
                 f"Pairs below match weight {params} were dropped before ranking."
                 if params not in (None, "null")
                 else "NANPA's file has no address, phone or email, so a pair is scored on its "
-                "name and legal form alone. Precision of name-only links has not been "
-                'measured; every link is an unverified "possibly same" candidate. All '
+                "name and legal form alone. Precision of these Splink candidates has not been "
+                "measured (exact-name links: see the precision section below); every link "
+                'is an unverified "possibly same" candidate. All '
                 "blocked pairs were kept (no minimum match weight).",
                 "",
                 "Best candidate's score per OCN company:",
@@ -254,6 +264,16 @@ def write_report(staging: Path, main: Path, out: Path) -> str:
             ),  # fmt: skip
         ]
     L += [
+        "## Precision of exact-name links (hand labels)",
+        "",
+        "A seeded random sample labeled by hand (`ground_truth/staging_match_labels.csv`, "
+        "sample `nanp`): 30 OCN companies drawn from those with an exact cleaned-name link, "
+        "and one of each OCN's exact-name partners drawn at random; computed by "
+        "`teleownermap.matching.staging_eval`. This measures exact-name links only, not the "
+        "Splink candidates above.",
+        "",
+        *_precision(),
+        "",
         "## Limits",
         "",
         "- An OCN names the company NANPA assigned the code to, not necessarily the provider "

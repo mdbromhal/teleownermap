@@ -304,7 +304,9 @@ def _num(span: tuple[float, float], fmt: str = ".2f") -> str:
 
 
 def _hops(found: dict[str, int]) -> str:
-    return "; ".join(f"{p} ({h})" for p, h in sorted(found.items(), key=lambda x: x[1])) or "—"
+    return (
+        "; ".join(f"{p} ({h})" for p, h in sorted(found.items(), key=lambda x: (x[1], x[0]))) or "—"
+    )
 
 
 def report(graphs_dir: Path = DEFAULT_DIR, cases: list[str] | None = None,

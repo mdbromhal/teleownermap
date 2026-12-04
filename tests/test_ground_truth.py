@@ -6,6 +6,7 @@ import pytest
 
 from teleownermap.ground_truth import (
     DEFAULT_DIR,
+    _hops,
     analyze_case,
     date_bounds,
     load_cases,
@@ -93,3 +94,8 @@ def test_p3_hidden_controller_appears_only_in_full_view():
 def test_p8_look_through_share():
     (r, _) = analyze_case(case("P8"), load_links(DEFAULT_DIR / "P8.csv"))
     assert r.ownership.probabilities["SASAC"] == pytest.approx((0.521 * 0.98,) * 2)
+
+
+def test_hops_lists_ties_by_name():
+    assert _hops({"Zed": 1, "Amy": 1, "Bob": 0}) == "Bob (0); Amy (1); Zed (1)"
+    assert _hops({}) == "—"

@@ -13,10 +13,10 @@ This tool presents evidence; it does not draw conclusions. Its method is public,
   Effect: ownership that appears only in other registries is missing. Incorporation dates and officer changes aren't available for timing.
 - **The RMD is loaded from its CSV export only.** Filings attach to the entity with the same FRN; providers' self-listed other FRNs become "self-reported same company" evidence, never merges.
   Why: the export is the bulk form FCC offers; parent and affiliate fields appear only on each filing's web page.
-  Effect: the RMD names no owners here, and RMD names are not yet run through entity matching.
+  Effect: the RMD names no owners here, and RMD names are not yet in the main entity matching. They were matched separately in a staging file with the saved models (0.9 threshold, all links unverified); a hand-labeled sample of 30 links at ≥ 0.9 gave 26/30 = 87% precision (95% CI 70–95%, `results/rmd_matching.md`).
 - **NANP central office code assignments (OCNs) are imported into a separate staging file, not the main database** (until after 2026-12-07). OCN names are linked to FCC, RMD and GLEIF names by exact cleaned name and a NANP-only Splink run, all labeled unverified.
   Why: the main database is read-only during the final week, and NANP rows carry only a name.
-  Effect: no other result uses NANP; name-only match precision is not measured.
+  Effect: no other result uses NANP; exact-name links measured 30/30 = 100% precision on a hand-labeled sample of 30 linked OCNs (95% CI 89–100%, one labeler, `results/nanp_coverage.md`); Splink name-only candidates are not measured.
 - **FCC data covers four license services: market-based, cellular, paging and coast.** Microwave, amateur, GMRS, ship, aircraft and private land mobile are skipped.
   Why: these four cover every development case and the carrier negative controls, and the rest add bulk and personal data with little ownership value.
   Effect: licensees that hold only skipped services aren't in the data.

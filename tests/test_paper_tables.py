@@ -79,3 +79,51 @@ def test_alarm_table_applies_labels(tmp_path):
     note = t.notes[0]
     assert "1 named-upstream" not in note and "2 (control, owner) pairs alarm" in note
     assert "Gone Co" not in note and "not yet checked" in note  # Gone Co: label unverified
+
+
+NANP_MD = """## What the file holds
+
+|  | Count |
+|---|---|
+| OCNs (one entity each) | 11 |
+|   OCN companies (excluding the MULT placeholder) | 10 |
+
+### Exact cleaned name (headline; unverified)
+
+| Linked to | OCN companies | Assigned blocks |
+|---|---|---|
+| Any FCC, RMD or GLEIF entity | 8 (80.0%) | 90 (90.0%) |
+
+## Precision of exact-name links (hand labels)
+
+- Precision (unsure left out): 30/30 = 100% (95% CI 89%–100%)
+"""
+RMD_GROUP = """| Target | Any candidate kept | Rank-1 score ≥ 0.9 | Exact-name partner, any score: \
+providers (pairs) | Exact name among kept candidates |
+|---|---|---|---|---|
+| FCC | 1 (1.0%) | 1 (1.0%) | 2 (2.0%) (3) | 1 (1.0%) |
+| FCC or GLEIF | {c} | {r} | {e} | 1 (1.0%) |
+"""
+RMD_MD = (
+    "## FRN not in the database before the RMD import: 105 providers (100 matched; 5 with "
+    "no usable name)\n\n"
+    + RMD_GROUP.format(c="9 (9.0%)", r="5 (5.0%)", e="20 (20.0%) (30)")
+    + "\n## All RMD providers: 210 providers (200 matched; 5 with no usable name)\n\n"
+    + RMD_GROUP.format(c="30 (15.0%)", r="12 (6.0%)", e="40 (20.0%) (70)")
+    + "\n## Precision (hand labels)\n\n- Precision (unsure left out): 26/30 = 87% "
+    "(95% CI 70%–95%)\n"
+)
+
+
+def test_staging_links_reads_both_reports():
+    f = pt.staging_link_facts(NANP_MD, RMD_MD)
+    assert f["nanp"]["linked"] == 8 and f["nanp"]["total"] == 10 and f["nanp"]["blocks"] == 0.9
+    assert f["nanp"]["precision"] == {"k": 30, "n": 30, "p": 1.0, "lo": 0.89, "hi": 1.0}
+    assert f["rmd"]["new"] == {"total": 105, "matched": 100, "rank1": (5, 0.05),
+                               "exact": (20, 0.2)}  # fmt: skip
+    assert f["rmd"]["all"]["rank1"] == (12, 0.06)
+    t = pt.staging_links(NANP_MD, RMD_MD)
+    assert [r[3] for r in t.rows] == ["30/30 = 100% (89%–100%), per OCN",
+                                      "26/30 = 87% (70%–95%), all providers pooled",
+                                      "not measured"]  # fmt: skip
+    assert t.rows[1][2] == "5 of 100 new (5.0%); 12 of 200 all (6.0%)"

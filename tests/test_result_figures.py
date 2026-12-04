@@ -63,3 +63,9 @@ def test_negative_control_scores_parse():
         assert sum(f[k] for k in parts) == f["total"]
         assert all(f[k] >= 0 for k in parts)
         assert set(mrf.CORRECT_LABELS + mrf.WRONG_LABELS) <= set(pairs[v])
+
+
+def test_staging_links_figure_builds():
+    fig = mrf.staging_links_figure()
+    assert len(fig.axes) == 2
+    mrf.plt.close(fig)

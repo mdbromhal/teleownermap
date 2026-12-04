@@ -195,6 +195,14 @@ The same command has other parts used for checking match quality (`sample`, `lab
 python -m teleownermap.matching.nanp run
 ```
 
+**RMD names in a database matched before the RMD was loaded.** You don't need this on a fresh install: if you follow steps 5–6 in order, `matching run` already includes RMD names. Our own database was matched before the RMD import and stays unchanged until after 2026-12-07, so RMD providers were matched separately with the saved matching models (no retraining), reading the main database without changing it and saving "possibly same" candidates in `data/rmd_staging.duckdb` (about 1 minute):
+
+```
+python -m teleownermap.matching.rmd run
+```
+
+The NANP and RMD candidates were checked on a hand-labeled sample with `python -m teleownermap.matching.staging_label label` and `python -m teleownermap.matching.staging_eval`; run either with `--help` to see how.
+
 All matches are suggestions ("possibly same", unverified), never merges.
 
 ## 7. Look things up
@@ -245,6 +253,7 @@ Each command writes a report to `results/`. Open the `.md` files in any text edi
 | Planted structures (`planted.md`) | see below | FCC, GLEIF, matching | not timed |
 | RMD coverage (`rmd_coverage.md`) | `python -m teleownermap.rmd_coverage` | RMD | about 30 seconds |
 | NANP coverage (`nanp_coverage.md`) | `python -m teleownermap.matching.nanp report` | NANP, NANP matching | under a minute |
+| RMD matching (`rmd_matching.md`) | `python -m teleownermap.rmd_matching` | the separate RMD matching run (step 6) | not timed yet |
 | Paper tables (`paper_tables.md`, `.tex`) | `python -m teleownermap.paper_tables` | the reports above | seconds |
 | Paper figures (`figures/`) | `python scripts/make_result_figures.py` | paper tables; `pip install -e ".[figures]"` | seconds |
 

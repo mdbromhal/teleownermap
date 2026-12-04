@@ -82,7 +82,7 @@ Carried over from week 5:
 New:
 - [x] Advisor meeting 2026-11-23: goal pivots slightly to tracing public records to identify ownership structures (telecom space → company space); add the RMD and NANP OCN data first
 - [x] FIRST: Robocall Mitigation Database. User uploaded the CSV export (now `data/snapshots/rmd/2026-11-23/Robocall_Mitigation_Database.csv`, 11,612 filings, 11,592 FRNs; FRN, other FRNs, DBA and previous DBA names, contact person; no parent/affiliate columns, those are only on each filing's page). Ingest as a dated snapshot with provenance, hash contact people's details, link by FRN (built and loaded 2026-11-23: `python -m teleownermap.ingest rmd`; coverage in `results/rmd_coverage.md`; pre-import copy kept as `data/teleownermap.pre-rmd.duckdb`)
-- [x] NANP Operating Company Numbers (files in `data/snapshots/nanpa/2026-11-23/`; 205,414 number blocks, 2,948 OCNs, 2,760 names). One entity per OCN, number-block table, name matching to FCC/RMD/GLEIF, coverage report (design decided 2026-11-23); the draft reports it as in progress — done 2026-12-04 in the staging file `data/nanp_staging.duckdb` (`results/nanp_coverage.md`: exact cleaned-name links for 2,567 of 2,946 OCN companies, 91.3% of assigned blocks, unverified); still to do after Dec 7: label sample for precision, load into the main database, full matching rerun
+- [x] NANP Operating Company Numbers (files in `data/snapshots/nanpa/2026-11-23/`; 205,414 number blocks, 2,948 OCNs, 2,760 names). One entity per OCN, number-block table, name matching to FCC/RMD/GLEIF, coverage report (design decided 2026-11-23); the draft reports it as in progress — done 2026-12-04 in the staging file `data/nanp_staging.duckdb` (`results/nanp_coverage.md`: exact cleaned-name links for 2,567 of 2,946 OCN companies, 91.3% of assigned blocks, unverified); label sample for precision moved to 2026-12-04 (weeks 7–8, Round 3); still to do after Dec 7: load into the main database, full matching rerun
 - [x] (RMD, NANP and the STIR/SHAKEN paper done; FTC/FCC enforcement and confirming the advisor's OCN source moved to Stretch 2026-12-04) Look into the additional datasets the advisor suggested (may change the remaining work):
   - [x] FCC Robocall Mitigation Database (RMD)
   - [x] Paper: Hamid, Adei & Reaves, "Characterizing the Deployment of the STIR/SHAKEN Telephone Network PKI", IMC '26 (`docs/3777912.3839819.pdf`); read 2026-11-30, notes and draft Related Work paragraph in `docs/related_work_stir_shaken.md`
@@ -140,10 +140,18 @@ Paper:
 - [x] (done 2026-12-04: user checked all 17 quotes; Lane G noted sources in `cases.md` and closed ASSUMPTIONS.md's "(open)") User: P6–P8 publicly-traded quotes (17 in `scripts/check_listing_quotes.py`; research notes with 9 more quotes in gitignored `ground_truth/sources/listing_quotes_p6_p8/`); then Claude notes the sources in `cases.md` and updates ASSUMPTIONS.md's "(open)" on publicly-traded flags
 - [x] (done 2026-12-03, Lane B) README: remove the stray `test` line under the title
 
+Round 3 (2026-12-04, today only; decided 2026-12-04, details in `docs/coordination.md`). If the user's labeling doesn't happen today, both items go back to Stretch; Dec 5 is writing only. No existing results file or paper number changes.
+- [x] (done 2026-12-04: 30/30 same, 100%, 95% CI 89–100%, per OCN; `results/nanp_coverage.md`) NANP label sample: user labels a seeded random 30 exact cleaned-name OCN links (`ground_truth/staging_match_labels.csv`); precision with Wilson 95% interval into `results/nanp_coverage.md` (moved from Stretch 2026-12-04)
+- [x] (done 2026-12-04: run 56 s; 125 of the 9,563 new providers with a rank-1 link ≥ 0.9; precision 26/30 = 87%, 95% CI 70–95%; `results/rmd_matching.md`) RMD name matching in a staging file (`data/rmd_staging.duckdb`): all 11,593 RMD providers against FCC and GLEIF with the saved models, 0.9 rank-1 threshold plus exact cleaned-name count, headline the 9,563 without FCC records, all unverified (`results/rmd_matching.md`); user labels a seeded random 30 rank-1 links at score ≥ 0.9 in the same sitting
+- [x] (decided 2026-12-04: both go in, as bullets plus a table and a figure; threshold stays 0.9; slots filled) User: decide whether and where NANP precision and RMD matching go into the paper (slots marked `[PENDING LABELS: …]` in the paper bullet files)
+
 ## Stretch / after deadline
 Deferred from weeks 6–8 on 2026-12-04 (each would change numbers the paper reports, or needs data or user time not available before Dec 7):
-- [ ] NANP label sample: the user labels ~30–50 exact-name OCN links to measure name-only precision (decided 2026-12-04; the paper reports NANP links as unverified, precision not measured)
+- [x] ~~NANP label sample: the user labels ~30–50 exact-name OCN links to measure name-only precision~~ moved to weeks 7–8 (Round 3) on 2026-12-04; returns here if the labeling doesn't happen today
 - [ ] Rerun full matching with RMD and NANP names (not before Dec 7, decided 2026-12-03)
+- [ ] Load the NANP staging file and the RMD staging links into the main database (staging files `data/nanp_staging.duckdb`, `data/rmd_staging.duckdb`; left out of Round 3, 2026-12-04)
+- [ ] RMD threshold experiment: label samples at 0.7–0.9, 0.5–0.7 and exact-name-only pairs, rerun keeping all pairs (as the NANP run does), then compare precision and coverage per threshold (decided 2026-12-04: threshold stays 0.9 for the paper)
+- [ ] NANP: measure precision of the Splink name-only candidates (only exact-name links were labeled, 2026-12-04)
 - [ ] Revisit cross-source entity-type conflicts and which GLEIF columns staging keeps
 - [ ] RMD: parents/affiliates from each filing's page (user-guided step)
 - [ ] Advisor's extra datasets: FTC and FCC enforcement actions and press releases
@@ -161,5 +169,5 @@ Earlier stretch items:
 - [ ] Change-over-time analysis: metrics across a case's history (e.g. P7 before/after 2007, P9's 2008 CITIC transfer) instead of one snapshot date
 - [ ] OpenCorporates, state registries, ICIJ, national registries
 - [ ] Red-flag overlay, "most suspicious" ranking, BODS export, possible GitHub Pages site
-- [ ] Options from the STIR/SHAKEN paper (see `docs/related_work_stir_shaken.md`): show RMD STIR/SHAKEN implementation status next to ownership (column already ingested); add Service Provider Codes from the authors' public certificate set as "possibly same" links; note in the NANP coverage report that an OCN names the number holder, not necessarily the calling provider
+- [ ] Options from the STIR/SHAKEN paper (see `docs/related_work_stir_shaken.md`): show RMD STIR/SHAKEN implementation status next to ownership (column already ingested); add Service Provider Codes from the authors' public certificate set as "possibly same" links; ~~note in the NANP coverage report that an OCN names the number holder, not necessarily the calling provider~~ (done: `results/nanp_coverage.md` Limits, 2026-12-04)
 - [ ] Flag ownership statements filed before a completed transfer of control (using `a_aatc`), so stale filings show as possibly out of date (from alarm rule 1, 2026-11-30)

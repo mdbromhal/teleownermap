@@ -86,12 +86,22 @@ Order used here: data → matching → dev cases → planted → negative contro
 - 1,584 providers' contact phones also appear in FCC bulk files.
 - 726 contact names shared by 2+ providers (2,412 providers); same name ≠ same person.
 
+**RMD name matching** (`results/rmd_matching.md`; staging file only) (`tab:staging-links`, fig. `staging_links`)
+- Saved November models, no retraining; threshold 0.9 (same as everywhere else).
+- Rank-1 link ≥ 0.9: 125 of the 9,563 providers new to the database; 413 of all 11,593.
+- Precision at ≥ 0.9 (30 hand-labeled, FCC and GLEIF pooled): 26/30 = 87% (95% CI 70–95%).
+- Same cleaned name, any score ("same name, not verified"): 1,168 of the new providers; 2,136 of all.
+
 ## 7. NANP (`results/nanp_coverage.md`; staging file only)
 
 - 205,414 central office codes; 198,911 (96.8%) assigned; 142,900 (69.6%) pooled.
 - 2,946 OCN companies.
 - Exact cleaned-name links to FCC/RMD/GLEIF: 2,567 OCN companies (87.1%), holding 91.3% of assigned blocks.
-- All unverified; precision not measured.
+- Exact-name precision (hand labels): 30/30 = 100% (95% CI 89–100%). Source: `results/nanp_coverage.md`.
+- Caveat: exact-name links only (not the Splink candidates).
+- Caveat: sampled per OCN (30 linked OCNs, one exact-name partner each), so OCNs with many partners count once.
+- Caveat: one labeler.
+- All other NANP links stay unverified. (`tab:staging-links`, fig. `staging_links`)
 - Note: `tab:data` still says "import in progress" for NANP (true for the main DB).
 
 ## 8. Held-out cases P1, P2, P10–P12

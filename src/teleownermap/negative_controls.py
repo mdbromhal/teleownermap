@@ -29,6 +29,7 @@ from pathlib import Path
 
 import duckdb
 
+from teleownermap.api import NAME_ORDER
 from teleownermap.metrics.from_db import (
     PROPOSED_LABEL,
     FilingRule,
@@ -102,9 +103,12 @@ def load(include: set[str], controls: Path = CONTROLS, frns: Path = FRNS) -> lis
 
 
 def entity_names(con: duckdb.DuckDBPyConnection, ids: list[str]) -> dict[str, str]:
+    """One name per entity, chosen as in `api` (NAME_ORDER), so reruns print the same name."""
     rows = con.execute(
-        "SELECT entity_id, mode(value) FROM attributes "
-        "WHERE name = 'name' AND list_contains(?, entity_id) GROUP BY 1",
+        "SELECT entity_id, value FROM attributes "
+        "WHERE name = 'name' AND value IS NOT NULL AND list_contains(?, entity_id) "
+        "GROUP BY entity_id, value "
+        f"QUALIFY row_number() OVER (PARTITION BY entity_id ORDER BY {NAME_ORDER}) = 1",
         [ids],
     ).fetchall()
     return dict(rows)
@@ -183,6 +187,8 @@ def summarize(
     for view, r in res.items():
         o = r.ownership
         known = {k: v for k, v in o.probabilities.items() if not k.startswith("unknown")}
+        # Ties keep the walk's order: known_parties scores the owners printed here, so a
+        # different tie-break would change which owners are scored (checked 2026-12-04).
         top = sorted(known.items(), key=lambda kv: -kv[1][1])[:5]
         hit = [k for k in known if target and target in _core(names.get(k, k))]
         named = upstream[view]
@@ -202,7 +208,9 @@ def summarize(
         for k, (lo, hi) in top:
             lines.append(f"  - {names.get(k, k)} (`{k}`): {_rng(lo, hi)}")
         if named:
-            shown = sorted(named.items(), key=lambda kv: -(kv[1] or 0))[:6]
+            shown = sorted(
+                named.items(), key=lambda kv: (-(kv[1] or 0), names.get(kv[0], kv[0]), kv[0])
+            )[:6]
             lines.append(
                 "  - named upstream (not counted): "
                 + ", ".join(
@@ -213,7 +221,9 @@ def summarize(
         if r.control:
             ctl = ", ".join(
                 f"{names.get(k, k)} ({h} hops)"
-                for k, h in sorted(r.control.items(), key=lambda kv: kv[1])[:5]
+                for k, h in sorted(
+                    r.control.items(), key=lambda kv: (kv[1], names.get(kv[0], kv[0]), kv[0])
+                )[:5]
             )
             lines.append(f"  - control reach: {ctl}")
         for n in r.graph.notes[:3]:

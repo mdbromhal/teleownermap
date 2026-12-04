@@ -1,0 +1,61 @@
+sample,pair_id,left_id,right_id,right_source,score,exact_name,label,note,labeled_at
+nanp,nanp-01,ocn:4156,frn:0004322665,frn,0.933003,true,same,,2026-12-04T16:55:20+00:00
+nanp,nanp-02,ocn:433H,frn:0027840818,frn,0.799152,true,same,,2026-12-04T16:55:45+00:00
+nanp,nanp-03,ocn:7650,frn:0004999405,frn,0.348797,true,same,,2026-12-04T16:57:55+00:00
+nanp,nanp-04,ocn:2254,frn:0001648039,frn,0.902762,true,same,,2026-12-04T16:58:04+00:00
+nanp,nanp-05,ocn:174A,lei:549300GWIWXAZ8VB1O33,gleif,0.847803,true,same,,2026-12-04T16:59:45+00:00
+nanp,nanp-06,ocn:5562,frn:0015444748,frn,0.874420,true,same,,2026-12-04T17:00:04+00:00
+nanp,nanp-07,ocn:0832,frn:0002901551,frn,0.933003,true,same,,2026-12-04T17:00:08+00:00
+nanp,nanp-08,ocn:4369,frn:0005610977,frn,0.000002,true,same,,2026-12-04T17:00:31+00:00
+nanp,nanp-09,ocn:2107,frn:0003738739,frn,0.933003,true,same,,2026-12-04T17:00:44+00:00
+nanp,nanp-10,ocn:0909,frn:0002719482,frn,0.799152,true,same,,2026-12-04T17:00:58+00:00
+nanp,nanp-11,ocn:451F,frn:0004323028,frn,0.344483,true,same,,2026-12-04T17:01:17+00:00
+nanp,nanp-12,ocn:235C,frn:0001699776,frn,0.874420,true,same,,2026-12-04T17:01:22+00:00
+nanp,nanp-13,ocn:1310,frn:0003749587,frn,0.933003,true,same,,2026-12-04T17:01:27+00:00
+nanp,nanp-14,ocn:8140,frn:0001646140,frn,0.902762,true,same,,2026-12-04T17:01:31+00:00
+nanp,nanp-15,ocn:117F,frn:0017042060,frn,0.357758,true,same,,2026-12-04T17:01:42+00:00
+nanp,nanp-16,ocn:0498,frn:0003767662,frn,0.874420,true,same,,2026-12-04T17:02:32+00:00
+nanp,nanp-17,ocn:0020,frn:0004997516,frn,0.933003,true,same,,2026-12-04T17:02:37+00:00
+nanp,nanp-18,ocn:776A,lei:549300WRMD37FIHKBP83,gleif,0.902762,true,same,,2026-12-04T17:02:41+00:00
+nanp,nanp-19,ocn:1109,frn:0002594190,frn,0.255094,true,same,,2026-12-04T17:03:01+00:00
+nanp,nanp-20,ocn:2391,frn:0001557339,frn,0.649960,true,same,,2026-12-04T17:03:15+00:00
+nanp,nanp-21,ocn:0132,frn:0008064941,frn,0.874420,true,same,,2026-12-04T17:03:27+00:00
+nanp,nanp-22,ocn:1840,frn:0002334407,frn,0.902762,true,same,"same name, same state",2026-12-04T17:03:48+00:00
+nanp,nanp-23,ocn:076F,frn:0017042060,frn,0.357758,true,same,"same name, different state",2026-12-04T17:04:56+00:00
+nanp,nanp-24,ocn:0842,frn:0002723773,frn,0.902762,true,same,"same name, same state",2026-12-04T17:05:11+00:00
+nanp,nanp-25,ocn:0467,frn:0004955837,frn,0.847803,true,same,"same name, same state",2026-12-04T17:05:49+00:00
+nanp,nanp-26,ocn:316E,frn:0013563077,frn,0.582047,true,same,"same name, different state",2026-12-04T17:06:01+00:00
+nanp,nanp-27,ocn:077F,frn:0017042060,frn,0.357758,true,same,"same name, different state",2026-12-04T17:06:17+00:00
+nanp,nanp-28,ocn:555G,frn:0024177222,frn,0.933003,true,same,,2026-12-04T17:06:27+00:00
+nanp,nanp-29,ocn:1499,frn:0025682071,frn,0.933003,true,same,"same names, same state",2026-12-04T17:06:48+00:00
+nanp,nanp-30,ocn:0834,frn:0003936994,frn,0.933003,true,same,"same name, state",2026-12-04T17:06:57+00:00
+rmd,rmd-01,frn:0007642952,frn:0027651454,frn,0.984743,false,different,"Different names, looks like subsidiary and parent",2026-12-04T17:09:08+00:00
+rmd,rmd-02,frn:0003744463,lei:549300GVI9E57Q61VM31,gleif,0.958432,true,same,,2026-12-04T17:09:27+00:00
+rmd,rmd-03,frn:0008301434,frn:0003193539,frn,0.950679,true,same,,2026-12-04T17:10:04+00:00
+rmd,rmd-04,frn:0030146906,frn:0028911907,frn,0.985858,true,same,,2026-12-04T17:10:20+00:00
+rmd,rmd-05,frn:0004379731,frn:0004379715,frn,0.984743,false,same,,2026-12-04T17:10:33+00:00
+rmd,rmd-06,frn:0004266664,frn:0018385617,frn,0.947267,true,same,same address and name,2026-12-04T17:10:58+00:00
+rmd,rmd-07,frn:0017614769,frn:0016431603,frn,0.964216,true,same,,2026-12-04T17:11:17+00:00
+rmd,rmd-08,frn:0002774487,frn:0006160741,frn,0.922466,false,same,,2026-12-04T17:11:28+00:00
+rmd,rmd-09,frn:0010011559,lei:549300NEX8I0MSOW0R64,gleif,0.997685,true,same,"same name, seems they moved down the street so ~same address",2026-12-04T17:12:05+00:00
+rmd,rmd-10,frn:0008437147,frn:0002549392,frn,0.994495,false,same,,2026-12-04T17:12:40+00:00
+rmd,rmd-11,frn:0004331047,frn:0001791813,frn,0.930904,true,same,,2026-12-04T17:12:47+00:00
+rmd,rmd-12,frn:0003290350,frn:0004821765,frn,0.922466,false,same,,2026-12-04T17:12:58+00:00
+rmd,rmd-13,frn:0015648942,lei:549300H02Z2SUR0GB419,gleif,0.929074,true,same,,2026-12-04T17:13:05+00:00
+rmd,rmd-14,frn:0009234436,frn:0005937560,frn,0.995135,true,same,,2026-12-04T17:13:13+00:00
+rmd,rmd-15,frn:0004600425,frn:0001886944,frn,0.995135,true,same,,2026-12-04T17:14:00+00:00
+rmd,rmd-16,frn:0003739554,frn:0001571280,frn,0.947267,true,same,,2026-12-04T17:14:17+00:00
+rmd,rmd-17,frn:0031777865,frn:0016096398,frn,0.993205,true,different,sale & renamed to Clearvision Investments,2026-12-04T17:16:39+00:00
+rmd,rmd-18,frn:0003730959,frn:0005669791,frn,0.928495,true,same,,2026-12-04T17:16:52+00:00
+rmd,rmd-19,frn:0001951144,frn:0004061586,frn,0.947267,true,same,,2026-12-04T17:17:06+00:00
+rmd,rmd-20,frn:0032164865,lei:254900WYCH29Y6QZV993,gleif,0.971899,true,same,,2026-12-04T17:17:20+00:00
+rmd,rmd-21,frn:0001520980,frn:0022876056,frn,0.930904,true,same,,2026-12-04T17:17:48+00:00
+rmd,rmd-22,frn:0031073489,frn:0025355124,frn,0.973221,true,same,,2026-12-04T17:18:03+00:00
+rmd,rmd-23,frn:0003718426,frn:0028007763,frn,0.997562,true,same,,2026-12-04T17:18:17+00:00
+rmd,rmd-24,frn:0004923934,frn:0005599634,frn,0.995135,true,same,,2026-12-04T17:18:25+00:00
+rmd,rmd-25,frn:0001623321,frn:0019420371,frn,0.973221,true,same,,2026-12-04T17:18:31+00:00
+rmd,rmd-26,frn:0004312187,frn:0001615699,frn,0.960363,true,same,,2026-12-04T17:18:39+00:00
+rmd,rmd-27,frn:0002648285,frn:0003739430,frn,0.958741,true,same,,2026-12-04T17:18:44+00:00
+rmd,rmd-28,frn:0002837151,frn:0003290350,frn,0.922466,false,different,different names (I -> II),2026-12-04T17:19:16+00:00
+rmd,rmd-29,frn:0003739430,lei:549300RONDZIOWF5NR14,gleif,0.989666,true,same,,2026-12-04T17:19:25+00:00
+rmd,rmd-30,frn:0001889617,frn:0001888718,frn,0.966926,true,different,different names,2026-12-04T17:19:49+00:00

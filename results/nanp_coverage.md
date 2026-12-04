@@ -56,7 +56,7 @@ An OCN counts as linked when one of its cleaned names equals a cleaned FRN or GL
 
 ### Splink, name only (model `splink5.0.0-org_nanp-470c14e7f4`, unverified)
 
-NANPA's file has no address, phone or email, so a pair is scored on its name and legal form alone. Precision of name-only links has not been measured; every link is an unverified "possibly same" candidate. All blocked pairs were kept (no minimum match weight).
+NANPA's file has no address, phone or email, so a pair is scored on its name and legal form alone. Precision of these Splink candidates has not been measured (exact-name links: see the precision section below); every link is an unverified "possibly same" candidate. All blocked pairs were kept (no minimum match weight).
 
 Best candidate's score per OCN company:
 
@@ -104,6 +104,16 @@ Largest OCN companies with no exact-name link:
 | 373F | PEERLESS NETWORK OF CALIFORNIA, LLC - CA | 197 |
 | 9690 | WINDSTREAM KENTUCKY EAST, INC. - LEXINGTON | 192 |
 | 4823 | PUERTO RICO TELCO DBA CLARO PUERTO RICO | 173 |
+
+## Precision of exact-name links (hand labels)
+
+A seeded random sample labeled by hand (`ground_truth/staging_match_labels.csv`, sample `nanp`): 30 OCN companies drawn from those with an exact cleaned-name link, and one of each OCN's exact-name partners drawn at random; computed by `teleownermap.matching.staging_eval`. This measures exact-name links only, not the Splink candidates above.
+
+- Labeled: 30 (same 30, different 0, unsure 0)
+- Precision (unsure left out): 30/30 = 100% (95% CI 89%–100%)
+- Worst case (unsure counted as different): 30/30 = 100% (95% CI 89%–100%)
+- Sampling: 30 linked OCNs drawn at random, then one of each OCN's exact-name partners at random (seed 1204), so this is per-OCN precision: OCNs with many partners count once.
+- All other links in the staging file stay unverified.
 
 ## Limits
 

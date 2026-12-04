@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teleownermap</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header>
+  <h1>Teleownermap</h1>
+  <p class="sub">Who owns and controls a telecom provider, from public records. Read-only.</p>
+  <form id="searchForm" role="search">
+    <input id="q" type="search" placeholder="Company name, FRN, LEI or RMD number" aria-label="Search" autocomplete="off">
+    <select id="kind" aria-label="Search for">
+      <option value="entity">Companies and other parties</option>
+      <option value="person">People</option>
+    </select>
+    <button type="submit">Search</button>
+  </form>
+</header>
+
+<main>
+  <section id="results" class="card" hidden>
+    <h2>Results</h2>
+    <p class="note">Hits contain every word you typed. Entries marked "same name only" share a name and are not linked.</p>
+    <ol id="hits"></ol>
+  </section>
+
+  <section id="entity" class="card" hidden>
+    <h2 id="entName"></h2>
+    <div id="entMeta" class="meta"></div>
+    <details id="entMore"><summary>Names, identifiers, statements and possible matches</summary><div id="entBody"></div></details>
+  </section>
+
+  <section id="owners" class="card" hidden>
+    <div class="row">
+      <h2>Who owns and controls it</h2>
+      <label>On <input id="date" type="date"></label>
+      <button id="run" type="button">Show</button>
+      <span id="status" class="note" role="status"></span>
+    </div>
+    <div id="tabs" role="tablist"></div>
+    <p id="viewLabel" class="note"></p>
+    <div class="split">
+      <div>
+        <div id="metrics" class="metrics"></div>
+        <table id="ownerTable"><thead><tr><th>Share (range)</th><th>Ends at</th></tr></thead><tbody></tbody></table>
+        <h3>Control</h3>
+        <ul id="controllers"></ul>
+        <div id="matches"></div>
+      </div>
+      <div>
+        <div id="graph" aria-label="Ownership graph"></div>
+        <div id="legend" class="legend"></div>
+        <p id="hidden" class="note"></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="evidence" class="card" hidden>
+    <h2>Evidence for this link</h2>
+    <p id="evTitle" class="meta"></p>
+    <div id="evBody"></div>
+  </section>
+</main>
+
+<footer class="note">Shares are lower–upper bounds over every reported range. "Possible match, unverified" links are a guess by entity matching; "modeled" links are parties a filing names further up, counted from 0 up to their stated share. Contact details are never shown.</footer>
+
+<script src="/static/vendor/cytoscape.min.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

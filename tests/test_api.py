@@ -192,3 +192,23 @@ def test_ownership_names_owners_and_controllers_in_every_view(con):
 def test_ownership_unknown_entity(con):
     with pytest.raises(KeyError):
         api.ownership(con, "frn:9999999999", "2026-10-25")
+
+
+def test_undated_names_shown_by_most_records_and_dated_newest_wins(con):
+    def add(eid, value, n, valid_from=None):
+        for i in range(n):
+            con.execute(
+                "INSERT INTO attributes (attribute_id, entity_id, name, value, is_sensitive, "
+                "valid_from, record_id) VALUES (?, ?, 'name', ?, FALSE, ?, 'r')",
+                [f"x{eid}{value}{i}", eid, value, valid_from],
+            )
+
+    # frn 2 already has two undated names on one record each; one more record decides it
+    add("frn:0000000002", "Northstar Wireless Holdings LLC", 2)
+    assert api._display_name(con, "frn:0000000002") == "Northstar Wireless Holdings LLC"
+    assert api.describe(con, "frn:0000000002").names[0] == "Northstar Wireless Holdings LLC"
+    assert api._names(con, ["frn:0000000002"])["frn:0000000002"] == (
+        "Northstar Wireless Holdings LLC")
+    add("frn:0000000002", "Zeta Renamed LLC", 1, "2020-01-01")  # a dated name beats counts
+    assert api._display_name(con, "frn:0000000002") == "Zeta Renamed LLC"
+    assert api._names(con, ["frn:0000000002"])["frn:0000000002"] == "Zeta Renamed LLC"

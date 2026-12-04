@@ -24,6 +24,9 @@ dev = [
 figures = [
     "matplotlib>=3.8",
 ]
+web = [
+    "flask>=3.0",
+]
 
 [build-system]
 requires = ["hatchling>=1.26"]

@@ -20,6 +20,8 @@ Choices (docs/decisions.md, 2026-11-30):
 - Entities named only in a filing record get one entity per record. Hits with the same
   cleaned name, type and kind are grouped into one result listing every entity ID; this is
   display only: they are not linked or merged, and the result says "same name only".
+- Each entity is shown under its newest dated name, typos included; when its names are
+  undated, under the name on the most records (2026-12-04), then alphabetical.
 
 Nothing here writes to the database.
 """
@@ -178,10 +180,15 @@ def _kind(con, entity_id: str) -> str:
     return "named in a filing record (no FRN of its own)"
 
 
+# Which name to show (decisions 2026-11-30 and 2026-12-04): the newest dated name, typos
+# included; among undated names, the one on the most records; then alphabetical.
+NAME_ORDER = "max(valid_from) DESC NULLS LAST, count(*) DESC, value"
+
+
 def _display_name(con, entity_id: str) -> str:
     row = con.execute(
         "SELECT value FROM attributes WHERE entity_id = ? AND name = 'name' AND value IS NOT NULL "
-        "ORDER BY valid_from DESC NULLS LAST, value LIMIT 1",
+        f"GROUP BY value ORDER BY {NAME_ORDER} LIMIT 1",
         [entity_id],
     ).fetchone()
     return row[0] if row else entity_id
@@ -346,7 +353,7 @@ def describe(
         raise KeyError(f"no entity {entity_id!r}")
     names = [r[0] for r in con.execute(
         "SELECT value FROM attributes WHERE entity_id = ? AND name IN (SELECT unnest(?)) "
-        "AND value IS NOT NULL GROUP BY value ORDER BY max(valid_from) DESC NULLS LAST, value",
+        f"AND value IS NOT NULL GROUP BY value ORDER BY {NAME_ORDER}",
         [entity_id, list(NAME_ATTRS)],
     ).fetchall()]  # fmt: skip
     idents: dict[str, list[str]] = {}
@@ -600,6 +607,189 @@ def ownership(
             raw=r,
         )
     return Ownership(entity_id, name(entity_id), snapshot, views)
+
+
+# --- Graph and evidence (for the web app) -----------------------------------------------------
+
+MAX_PROPAGATIONS = 200_000  # guards the flow bound against ownership loops
+GROUP_OVER = 5  # more control-only parties than this on one company are drawn as one node
+
+
+def _names(con, ids: list[str]) -> dict[str, str]:
+    """`_display_name` for many entities in one query; falls back to the ID."""
+    rows = con.execute(
+        "SELECT entity_id, value FROM attributes WHERE entity_id IN (SELECT unnest(?)) "
+        "AND name = 'name' AND value IS NOT NULL GROUP BY entity_id, value "
+        f"QUALIFY row_number() OVER (PARTITION BY entity_id ORDER BY {NAME_ORDER}) = 1",
+        [ids],
+    ).fetchall()
+    out = dict(rows)
+    return {i: out.get(i, i) for i in ids}
+
+
+def flow_upper_bounds(stakes: list, start: str) -> dict[str, float]:
+    """Upper bound of the start's ownership that can pass through each node, following
+    equity and nominee links at their upper share (capped at 100%). Used only to decide
+    what to draw, never as a metric."""
+    owners: dict[str, list] = {}
+    for s in stakes:
+        if s.graph in ("equity", "nominee"):
+            owners.setdefault(s.owned, []).append(s)
+    flow = {start: 1.0}
+    queue = [(start, 1.0)]
+    steps = 0
+    while queue and steps < MAX_PROPAGATIONS:
+        node, delta = queue.pop()
+        for s in owners.get(node, ()):
+            steps += 1
+            add = delta * s.hi
+            if add < 1e-4:
+                continue
+            before = flow.get(s.owner, 0.0)
+            flow[s.owner] = min(1.0, before + add)
+            gained = flow[s.owner] - before
+            if gained >= 1e-4:
+                queue.append((s.owner, gained))
+    return flow
+
+
+def _edge_kind(s) -> str:
+    from teleownermap.metrics.from_db import NAMED_LABEL
+
+    notes = " ".join(s.notes)
+    if NAMED_LABEL in notes:
+        return "modeled"
+    if UNVERIFIED_LABEL in notes:
+        return "unverified"
+    return s.graph  # equity, control or nominee
+
+
+def view_graph(con: duckdb.DuckDBPyConnection, v: ViewResult, *, min_share: float = 0.01) -> dict:
+    """Nodes and edges of one view for drawing. Kept: the start, every node that can carry at
+    least `min_share` of the start's ownership (upper bound), every controller, and endpoints
+    (unknown owners, public shareholders) at or above `min_share`. Everything else is counted
+    in `hidden_nodes` / `hidden_edges`, never silently dropped."""
+    from teleownermap.metrics.from_db import PROPOSED_LABEL
+
+    g = v.raw.graph
+    start = g.start
+    flow = flow_upper_bounds(g.stakes, start)
+    controllers = {c.entity_id: c for c in v.controllers}
+    keep = {n for n, f in flow.items() if f >= min_share} | set(controllers) | {start}
+    all_nodes = {start} | {s.owner for s in g.stakes} | {s.owned for s in g.stakes}
+    edges, hidden_edges = [], 0
+    for s in g.stakes:
+        if s.owner in keep and s.owned in keep:
+            edges.append({
+                "source": s.owner, "target": s.owned, "kind": _edge_kind(s),
+                "share": [s.lo, s.hi], "rel_ids": list(s.rel_ids), "notes": list(s.notes),
+                "proposed": any(PROPOSED_LABEL in n for n in s.notes),
+            })  # fmt: skip
+        else:
+            hidden_edges += 1
+    share_of = {o.entity_id: o.share for o in v.owners}
+    names = _names(con, sorted(keep))
+    nodes = [
+        {
+            "id": n, "name": names[n], "type": g.entity_types.get(n, "unclassified"),
+            "role": "start" if n == start else "controller" if n in controllers else "owner",
+            "flow_ub": round(flow.get(n, 0.0), 4), "end_share": share_of.get(n),
+            "control_hops": controllers[n].hops if n in controllers else None,
+            "without_equity": controllers[n].without_equity if n in controllers else False,
+        }
+        for n in sorted(keep)
+    ]  # fmt: skip
+    for o in v.owners:  # unknown owners and public shareholders hang off their company
+        if o.kind != "named" and o.share[1] >= min_share:
+            company = o.entity_id.split(":", 1)[1]
+            if company in keep:
+                nodes.append({"id": o.entity_id, "name": o.name, "type": o.kind, "role": o.kind,
+                              "flow_ub": None, "end_share": o.share, "control_hops": None,
+                              "without_equity": False})  # fmt: skip
+                edges.append({"source": o.entity_id, "target": company, "kind": o.kind,
+                              "share": list(o.share), "rel_ids": [], "notes": [],
+                              "proposed": False})  # fmt: skip
+    nodes, edges = _group_control_only(nodes, edges)
+    return {"nodes": nodes, "edges": edges, "hidden_nodes": len(all_nodes - keep),
+            "hidden_edges": hidden_edges, "min_share": min_share}  # fmt: skip
+
+
+def _group_control_only(nodes: list[dict], edges: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Display only (decision 2026-12-04): a company's control-only parties (every link they
+    have is a control link into that one company, and nothing is drawn above them) become one
+    node when there are more than GROUP_OVER of them, listing each member."""
+    incoming = {e["target"] for e in edges}
+    out: dict[str, list[dict]] = {}
+    for e in edges:
+        out.setdefault(e["source"], []).append(e)
+    by_target: dict[str, list[str]] = {}
+    for n in nodes:
+        es = out.get(n["id"], [])
+        if (n["role"] in ("controller", "owner") and n["id"] not in incoming and es
+                and all(e["kind"] == "control" for e in es)
+                and len({e["target"] for e in es}) == 1):  # fmt: skip
+            by_target.setdefault(es[0]["target"], []).append(n["id"])
+    grouped = {m: t for t, ms in by_target.items() if len(ms) > GROUP_OVER for m in ms}
+    if not grouped:
+        return nodes, edges
+    node_by_id = {n["id"]: n for n in nodes}
+    new_nodes = [n for n in nodes if n["id"] not in grouped]
+    new_edges = [e for e in edges if e["source"] not in grouped]
+    for target, members in by_target.items():
+        if len(members) <= GROUP_OVER:
+            continue
+        gid = f"group:{target}"
+        rels = {m: [r for e in out[m] for r in e["rel_ids"]] for m in members}
+        member_info = sorted(
+            ({"id": m, "name": node_by_id[m]["name"], "type": node_by_id[m]["type"],
+              "control_hops": node_by_id[m]["control_hops"],
+              "without_equity": node_by_id[m]["without_equity"], "rel_ids": rels[m]}
+             for m in members), key=lambda x: x["name"])  # fmt: skip
+        new_nodes.append({"id": gid, "name": f"{len(members)} controlling parties",
+                          "type": "group", "role": "group", "flow_ub": None,
+                          "end_share": None, "control_hops": None, "without_equity": False,
+                          "members": member_info})  # fmt: skip
+        new_edges.append({"source": gid, "target": target, "kind": "control",
+                          "share": [0.0, 0.0], "rel_ids": [], "notes": [],
+                          "proposed": False, "members": len(members)})  # fmt: skip
+    return new_nodes, new_edges
+
+
+def evidence(con: duckdb.DuckDBPyConnection, rel_ids: list[str]) -> list[dict]:
+    """The statements behind an edge: who said what, with status, basis, dates and the source
+    document (title, URL, snapshot, location within it). Raw record contents aren't returned."""
+    rows = con.execute(
+        """
+        SELECT r.rel_id, r.interested_party_id, r.subject_entity_id, r.subject_license_id,
+               r.interest_type, r.graph, r.title_as_written, r.share_min, r.share_max,
+               r.assertion_status, r.basis, r.filing_date, r.start_date, r.end_date,
+               r.record_id, rec.locator, s.source_type, s.publisher, s.title, s.url,
+               s.snapshot_label
+        FROM relationships r
+        LEFT JOIN records rec ON rec.record_id = r.record_id
+        LEFT JOIN sources s ON s.source_id = rec.source_id
+        WHERE r.rel_id IN (SELECT unnest(?))
+        ORDER BY r.filing_date DESC NULLS LAST, r.rel_id
+        """,
+        [list(rel_ids)],
+    ).fetchall()
+    ids = sorted({x for r in rows for x in (r[1], r[2]) if x})
+    names = _names(con, ids) if ids else {}
+    out = []
+    for (rel, party, subj, lic, itype, graph_, title, lo, hi, status, basis, filed, start,
+         end, rec, locator, stype, publisher, stitle, url, snap) in rows:  # fmt: skip
+        out.append({
+            "rel_id": rel, "holder": names.get(party, party), "holder_id": party,
+            "subject": names.get(subj, subj) if subj else f"license {lic}", "subject_id": subj,
+            "interest_type": itype, "graph": graph_, "title_as_written": title,
+            "share": _share(lo, hi), "status": status, "basis": basis,
+            "filing_date": str(filed) if filed else None,
+            "start_date": str(start) if start else None,
+            "end_date": str(end) if end else None,
+            "record_id": rec, "locator": locator, "source_type": stype,
+            "publisher": publisher, "source_title": stitle, "url": url, "snapshot": snap,
+        })  # fmt: skip
+    return out
 
 
 def main(argv: list[str] | None = None) -> None:

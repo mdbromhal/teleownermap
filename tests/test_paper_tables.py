@@ -135,3 +135,44 @@ def test_nanp_blocks_from_report():
         "(NPA-NXX blocks of 10,000 numbers) | 205,414 |\n"
     )
     assert pt.nanp_blocks(text) == 205414
+
+
+def test_report_path_falls_back_to_results(tmp_path):
+    # M3: a variant folder's own report wins; a missing one comes from results/ and is listed.
+    (tmp_path / "negative_controls.md").write_text("variant")
+    assert pt.report_path("negative_controls.md", tmp_path) == tmp_path / "negative_controls.md"
+    assert pt.report_path("planted.md", tmp_path) == pt.RESULTS / "planted.md"
+    assert "negative_controls.md" not in pt.fallbacks(tmp_path)
+    assert "planted.md" in pt.fallbacks(tmp_path)
+    assert pt.fallbacks(pt.RESULTS) == []
+
+
+def test_main_out_folder_lists_fallbacks(tmp_path):
+    # --results/--out write elsewhere, name every report read from results/, and leave
+    # results/paper_tables.* untouched. No database, so only the report-based tables.
+    before = pt.OUT_MD.read_text()
+    variant = tmp_path / "merged_x"
+    variant.mkdir()
+    (variant / "negative_controls.md").write_text((pt.RESULTS / "negative_controls.md").read_text())
+    pt.main(
+        ["--db", str(tmp_path / "none.duckdb"), "--results", str(variant), "--out", str(variant)]
+    )
+    md = (variant / "paper_tables.md").read_text()
+    tex = (variant / "paper_tables.tex").read_text()
+    for name in ("planted.md", "match_eval.md", "rmd_matching.md"):
+        assert f"`{name}`" in md and f"`{name}`" in tex
+    assert "`negative_controls.md`" not in md.split("\n\n")[2]
+    assert pt.OUT_MD.read_text() == before
+
+
+def test_match_table_marks_rescored_runs_indicative():
+    table = ("| Run | P | L | S | E |\n|---|---|---|---|---|\n"
+             "| org_fcc | 100% (92%–100%; 43 labeled) | 7,907 | 94% | ~1 |\n")  # fmt: skip
+    plain = pt.match_accuracy(table)
+    assert plain.caption.startswith("Entity-matching accuracy on 206") and len(plain.notes) == 1
+    rescored = pt.match_accuracy(
+        "Labels re-placed by this database's own scores: 202 labeled pairs still stored (6 in "
+        "a different stratum than when drawn), 4 no longer stored and left out.\n\n" + table
+    )
+    assert "202 of the 206" in rescored.caption and "indicative" in rescored.caption
+    assert "4 no longer stored" in rescored.notes[1]

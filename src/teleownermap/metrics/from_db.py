@@ -40,6 +40,7 @@ import duckdb
 
 from teleownermap.matching.run import UNVERIFIED_THRESHOLD
 from teleownermap.metrics.ownership import (
+    ClosedOwnershipLoopError,
     RangeResult,
     Stake,
     analyze_range,
@@ -415,7 +416,8 @@ def match_timing(con: duckdb.DuckDBPyConnection, match_id: str, group: list[str]
 @dataclass
 class LicenseeResult:
     graph: DbGraph
-    ownership: RangeResult
+    ownership: RangeResult | None
+    """None only for a view in `analyze_entity(loop_views=...)` that closes an ownership loop."""
     control: dict[str, int]
     control_without_equity: dict[str, int]
 
@@ -426,16 +428,25 @@ def analyze_entity(
     snapshot: dt.date,
     publicly_traded: tuple[str, ...] = (),
     rule: FilingRule | None = None,
+    loop_views: tuple[View, ...] = (),
 ) -> dict[View, LicenseeResult]:
     """All views side by side, so unverified matches and modeled named links never silently
-    change results. Pass `rule` when analyzing many entities, to compute it once."""
+    change results. Pass `rule` when analyzing many entities, to compute it once. In a view
+    listed in `loop_views`, a closed ownership loop (e.g. matches merging a company with its
+    owner) gives `ownership=None` instead of raising; elsewhere it raises."""
     rule = filing_rule(con) if rule is None else rule
     out: dict[View, LicenseeResult] = {}
     for view in VIEWS:
         g = load_graph(con, start, snapshot, view, rule=rule)
+        try:
+            ownership = analyze_range(g.stakes, start, g.entity_types, publicly_traded)
+        except ClosedOwnershipLoopError:
+            if view not in loop_views:
+                raise
+            ownership = None
         out[view] = LicenseeResult(
             graph=g,
-            ownership=analyze_range(g.stakes, start, g.entity_types, publicly_traded),
+            ownership=ownership,
             control=control_reach(g.stakes, start),
             control_without_equity=control_without_equity(g.stakes, start),
         )

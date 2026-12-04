@@ -8,7 +8,10 @@
     python -m teleownermap.matching timing MATCH_ID (--auction ID | --service CODE)
                                            [--types form_175_filing ...]
 
-All take --db (default data/teleownermap.duckdb).
+All take --db (default data/teleownermap.duckdb). For a merged variant, `run --model-dir DIR`
+saves the models elsewhere and `evaluate --out PATH` writes the report elsewhere (defaults:
+results/ and results/match_eval.md); `evaluate --rescore` places each labeled pair by the
+database's own scores rather than the stratum it was drawn from.
 """
 
 from __future__ import annotations
@@ -63,6 +66,23 @@ def main() -> None:
     parser.add_argument(
         "--review", action="store_true", help="label: only the pairs answered unsure or skipped"
     )
+    parser.add_argument(
+        "--model-dir",
+        type=Path,
+        default=RESULTS,
+        help="run: where to save the models (default: results/)",
+    )
+    parser.add_argument(
+        "--rescore",
+        action="store_true",
+        help="evaluate: place labeled pairs by this database's own scores",
+    )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=RESULTS / "match_eval.md",
+        help="evaluate: report path (default: results/match_eval.md)",
+    )
     args = parser.parse_args()
     con = connect(args.db)
     if args.command == "run":
@@ -70,7 +90,7 @@ def main() -> None:
         sources = latest_gleif_sources(con)
         counts = build_inputs(con, gleif_lei2=sources["lei2"] if sources else None)
         print(f"inputs: {counts} ({time.monotonic() - start:.0f} s)")
-        report = run_all(con, args.only, model_dir=RESULTS)
+        report = run_all(con, args.only, model_dir=args.model_dir)
         print(json.dumps(report, indent=2))
         print(f"shared contact details: {shared.build(con)}")
         print(f"matching done in {time.monotonic() - start:.0f} s")
@@ -100,9 +120,9 @@ def main() -> None:
             print(res.caveat)
             print("Timing is shown as evidence only; it never changes match scores or metrics.")
     else:
-        report = label.evaluate(con)
-        RESULTS.mkdir(exist_ok=True)
-        (RESULTS / "match_eval.md").write_text(report)
+        report = label.evaluate(con, rescore=args.rescore)
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(report)
         print(report)
     con.close()
 

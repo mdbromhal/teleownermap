@@ -9,7 +9,7 @@ An alarm is an owner outside the expected parent with more than 10% of an FRN. A
 | View | Parent recovered | FRNs with an alarm | Only correct alarms | False-alarm FRNs | …also with a correct alarm | False alarms without stale filings |
 |---|---|---|---|---|---|---|
 | documented | 54 of 88 (61.4%) | 18 | 17 | 1 of 88 (1.1%) | 0 | 0 of 88 (0.0%) |
-| named-upstream | 55 of 88 (62.5%) | 46 | 24 | 22 of 88 (25.0%) | 12 | 9 of 88 (10.2%) |
+| named-upstream | 59 of 88 (67.0%) | 46 | 24 | 22 of 88 (25.0%) | 12 | 9 of 88 (10.2%) |
 
 ## False-alarm FRNs by cause (an FRN can have several)
 
@@ -85,7 +85,7 @@ An alarm is an owner outside the expected parent with more than 10% of an FRN. A
 | 6 | 0002767283 | correct alarms only | David Sambur (actual_owner, 0%–12%); John Suydam (actual_owner, 0%–12%); Scott Kleinman (actual_owner, 0%–12%) |
 | 7 | 0001583244 | false alarm (stale_filing) | GTE Corporation (stale_filing, 0%–100%) |
 | 7 | 0004350237 | false alarm (stale_filing) | GTE Corporation (stale_filing, 0%–100%) |
-| 10 | 0001886704 | false alarm (stale_filing) | John N Calhoun II (stale_filing, 0%–13%); Maroon Trust (stale_filing, 0%–42%); R. Alan Butler (stale_filing, 0%–15%) |
+| 10 | 0001886704 | false alarm (stale_filing) | Fred Ridley (stale_filing, 0%–15%); Harriet Stephens (stale_filing, 0%–13%); Maroon Private Trust Company, LLC (stale_filing, 0%–42%) |
 | 12 | 0006166144 | correct alarms only | Eric Zinterhofer (actual_owner, 0%–12%); Erol Uzumeri (actual_owner, 0%–14%); Oliver Haarmann (actual_owner, 0%–12%) |
 | 12 | 0007494776 | correct alarms only | Eric Zinterhofer (actual_owner, 0%–12%); Erol Uzumeri (actual_owner, 0%–18%); Oliver Haarmann (actual_owner, 0%–15%) |
 | 12 | 0008301434 | correct alarms only | Eric Zinterhofer (actual_owner, 0%–14%); Erol Uzumeri (actual_owner, 0%–14%); Oliver Haarmann (actual_owner, 0%–15%) |

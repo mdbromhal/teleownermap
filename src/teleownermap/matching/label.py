@@ -490,18 +490,48 @@ def _weighted(labels: list[dict], sizes: dict[tuple[str, str], int], strata: lis
     return Estimate(value, low, high, labeled)
 
 
-def evaluate(con: duckdb.DuckDBPyConnection, path: Path = LABELS_PATH) -> str:
-    labels = read_labels(path)
+def restratify(con: duckdb.DuckDBPyConnection, labels: list[dict]) -> tuple[list[dict], dict]:
+    """Place each labeled pair by its rank and score in `con`'s stored links (e.g. a merged
+    variant rerun), instead of the stratum it was drawn from. Pairs `con` no longer stores
+    for the same run are left out. Returns the re-placed labels and counts."""
+    where = {(r, min(a, b), max(a, b)): st for a, b, r, st in con.execute(
+        f"SELECT entity_a, entity_b, run, stratum FROM ({_pairs(con)})").fetchall()}  # fmt: skip
+    kept, counts = [], {"kept": 0, "moved": 0, "not_stored": 0}
+    for row in labels:
+        stratum = where.get((row["run"], min(row["entity_a"], row["entity_b"]),
+                             max(row["entity_a"], row["entity_b"])))  # fmt: skip
+        if stratum is None:
+            counts["not_stored"] += 1
+            continue
+        counts["kept"] += 1
+        counts["moved"] += stratum != row["stratum"]
+        kept.append({**row, "stratum": stratum})
+    return kept, counts
+
+
+def evaluate(con: duckdb.DuckDBPyConnection, path: Path = LABELS_PATH,
+             rescore: bool = False) -> str:  # fmt: skip
+    """`rescore`: place the labeled pairs by their score in `con` (see `restratify`)."""
+    labels = drawn = read_labels(path)
+    note = []
+    if rescore:
+        labels, c = restratify(con, drawn)
+        note = [f"Labels re-placed by this database's own scores: {c['kept']} labeled pairs "
+                f"still stored ({c['moved']} in a different stratum than when drawn), "
+                f"{c['not_stored']} no longer stored and left out. The labels come from the "
+                "November sample, so pairs only this database proposes could not be "
+                "labeled; read these estimates as indicative, not a fresh random sample.",
+                ""]  # fmt: skip
     sizes = stratum_sizes(con)
     above = [f"rank1 {lo}-{hi}" for lo, hi in BANDS if lo >= UNVERIFIED_THRESHOLD]
     below = [f"rank1 {lo}-{hi}" for lo, hi in BANDS if lo < UNVERIFIED_THRESHOLD] + ["rank2-5"]
     out = ["# Match accuracy", "",
-           f"Hand-labeled sample in `{path}`; {sum(bool(r['label']) for r in labels)} of "
-           f"{len(labels)} pairs labeled ({sum(r['label'] == 'unsure' for r in labels)} unsure, "
+           f"Hand-labeled sample in `{path}`; {sum(bool(r['label']) for r in drawn)} of "
+           f"{len(drawn)} pairs labeled ({sum(r['label'] == 'unsure' for r in drawn)} unsure, "
            "excluded). Estimates weight each stratum by its share of all stored links; "
            "intervals are 95% Wilson intervals on the effective sample size. Pairs no "
            "blocking rule proposed were never scored, so recall is relative to stored "
-           "candidates.", "",
+           "candidates.", "", *note,
            f"| Run | Precision of rank-1 links at score ≥ {UNVERIFIED_THRESHOLD} | "
            "Links at threshold | Share same among stored links below threshold | "
            "Est. same-entity pairs below threshold |",

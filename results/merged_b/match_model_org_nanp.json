@@ -1,0 +1,107 @@
+{
+  "link_type": "link_only",
+  "probability_two_random_records_match": 4.1133640638065715e-07,
+  "retain_matching_columns": true,
+  "retain_intermediate_calculation_columns": true,
+  "additional_columns_to_retain": [
+    "entity_id",
+    "source"
+  ],
+  "sql_dialect": "duckdb",
+  "linker_uid": "e2mty9fy",
+  "em_convergence": 0.0001,
+  "max_iterations": 25,
+  "match_weight_column_prefix": "mw_",
+  "term_frequency_adjustment_column_prefix": "tf_",
+  "comparison_vector_value_column_prefix": "gamma_",
+  "unique_id_column_name": "unique_id",
+  "source_dataset_column_name": "source_dataset",
+  "blocking_rules_to_generate_predictions": [
+    {
+      "blocking_rule": "l.name_core = r.name_core",
+      "sql_dialect": "duckdb"
+    },
+    {
+      "blocking_rule": "l.name_token1 = r.name_token1 AND jaro_winkler_similarity(l.name_core, r.name_core) >= 0.88",
+      "sql_dialect": "duckdb"
+    }
+  ],
+  "comparisons": [
+    {
+      "output_column_name": "name_core",
+      "comparison_levels": [
+        {
+          "sql_condition": "\"name_core_l\" IS NULL OR \"name_core_r\" IS NULL",
+          "label_for_charts": "name_core is NULL",
+          "fix_m_probability": false,
+          "fix_u_probability": false,
+          "is_null_level": true
+        },
+        {
+          "sql_condition": "\"name_core_l\" = \"name_core_r\"",
+          "label_for_charts": "Exact match on name_core",
+          "m_probability": 0.85,
+          "u_probability": 8.691538808698579e-07,
+          "fix_m_probability": true,
+          "fix_u_probability": false,
+          "tf_adjustment_column": "name_core",
+          "tf_adjustment_weight": 1.0
+        },
+        {
+          "sql_condition": "jaro_winkler_similarity(\"name_core_l\", \"name_core_r\") >= 0.95",
+          "label_for_charts": "Jaro-Winkler distance of name_core >= 0.95",
+          "m_probability": 0.07,
+          "u_probability": 1.3037308213047868e-06,
+          "fix_m_probability": true,
+          "fix_u_probability": false
+        },
+        {
+          "sql_condition": "jaro_winkler_similarity(\"name_core_l\", \"name_core_r\") >= 0.88",
+          "label_for_charts": "Jaro-Winkler distance of name_core >= 0.88",
+          "m_probability": 0.05,
+          "u_probability": 1.0429846570438294e-05,
+          "fix_m_probability": true,
+          "fix_u_probability": false
+        },
+        {
+          "sql_condition": "ELSE",
+          "label_for_charts": "All other comparisons",
+          "m_probability": 0.03,
+          "u_probability": 0.9999873972687274,
+          "fix_m_probability": true,
+          "fix_u_probability": false
+        }
+      ],
+      "comparison_description": "CustomComparison"
+    },
+    {
+      "output_column_name": "suffix",
+      "comparison_levels": [
+        {
+          "sql_condition": "\"suffix_l\" IS NULL OR \"suffix_r\" IS NULL",
+          "label_for_charts": "suffix is NULL",
+          "fix_m_probability": false,
+          "fix_u_probability": false,
+          "is_null_level": true
+        },
+        {
+          "sql_condition": "\"suffix_l\" = \"suffix_r\"",
+          "label_for_charts": "Exact match on suffix",
+          "m_probability": 0.9999030251221567,
+          "u_probability": 0.04917640298793335,
+          "fix_m_probability": false,
+          "fix_u_probability": false
+        },
+        {
+          "sql_condition": "ELSE",
+          "label_for_charts": "All other comparisons",
+          "m_probability": 9.69748778433435e-05,
+          "u_probability": 0.9508235970120666,
+          "fix_m_probability": false,
+          "fix_u_probability": false
+        }
+      ],
+      "comparison_description": "ExactMatch"
+    }
+  ]
+}

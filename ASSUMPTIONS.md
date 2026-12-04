@@ -13,10 +13,10 @@ This tool presents evidence; it does not draw conclusions. Its method is public,
   Effect: ownership that appears only in other registries is missing. Incorporation dates and officer changes aren't available for timing.
 - **The RMD is loaded from its CSV export only.** Filings attach to the entity with the same FRN; providers' self-listed other FRNs become "self-reported same company" evidence, never merges.
   Why: the export is the bulk form FCC offers; parent and affiliate fields appear only on each filing's web page.
-  Effect: the RMD names no owners here, and RMD names are not yet in the main entity matching. They were matched separately in a staging file with the saved models (0.9 threshold, all links unverified); a hand-labeled sample of 30 links at ≥ 0.9 gave 26/30 = 87% precision (95% CI 70–95%, `results/rmd_matching.md`).
-- **NANP central office code assignments (OCNs) are imported into a separate staging file, not the main database** (until after 2026-12-07). OCN names are linked to FCC, RMD and GLEIF names by exact cleaned name and a NANP-only Splink run, all labeled unverified.
+  Effect: the RMD names no owners here. In the main database RMD names are not in the entity matching; they were matched separately in a staging file with the saved models (0.9 threshold, all links unverified); a hand-labeled sample of 30 links at ≥ 0.9 gave 26/30 = 87% precision (95% CI 70–95%, `results/rmd_matching.md`). The paper's version (merge variant B, a database copy) retrains all matching with the RMD names included (`results/merged_b/`).
+- **NANP central office code assignments (OCNs) are imported into a separate staging file, not the main database** (until after 2026-12-07); the merge variants load them into database copies, and the paper's version (B) uses one. OCN names are linked to FCC, RMD and GLEIF names by exact cleaned name and a NANP-only Splink run, all labeled unverified.
   Why: the main database is read-only during the final week, and NANP rows carry only a name.
-  Effect: no other result uses NANP; exact-name links measured 30/30 = 100% precision on a hand-labeled sample of 30 linked OCNs (95% CI 89–100%, one labeler, `results/nanp_coverage.md`); Splink name-only candidates are not measured.
+  Effect: in the main database no other result uses NANP; in variants A and B only the data table and the match counts change (`results/merged_vs_current.md`); exact-name links measured 30/30 = 100% precision on a hand-labeled sample of 30 linked OCNs (95% CI 89–100%, one labeler, `results/nanp_coverage.md`); Splink name-only candidates are not measured.
 - **FCC data covers four license services: market-based, cellular, paging and coast.** Microwave, amateur, GMRS, ship, aircraft and private land mobile are skipped.
   Why: these four cover every development case and the carrier negative controls, and the rest add bulk and personal data with little ownership value.
   Effect: licensees that hold only skipped services aren't in the data.
@@ -201,6 +201,12 @@ This tool presents evidence; it does not draw conclusions. Its method is public,
 - **"Possible match, unverified":** in the "including unverified top matches" view, an entity's top candidate with Splink probability ≥ 0.9 counts as the same entity at full weight.
   Why: 0.9 is a convention fixed before labeling, not a calibrated 90%, and isn't tuned on the evaluation labels.
   Effect: matched records are treated as one node with their owner statements pooled (disagreements become ranges); nothing is merged in the database. A toggle hides this view.
+- **A closed ownership loop in the unverified view is reported, not resolved.** If unverified matches pool a company with its own owner so that ownership only circles, that view shows "closed ownership loop" with the matches involved and no ownership metrics; a loop in the documented or named-upstream view still stops the run.
+  Why: the loop is a wrong merge (e.g. variant B pools Shenandoah Cable Television with its parent), and guessing an owner would hide it.
+  Effect: one negative-control FRN in variant B has no unverified-view metrics; no paper number uses that view.
+- **Variant B's match precision reuses the November labels**, each pair placed by B's own score (202 of 206 still stored).
+  Why: no time to label a new sample from B's candidates.
+  Effect: B's precision is indicative; pairs only B proposes were never labeled.
 - **Up to 5 GLEIF candidates per FCC entity with match weight above 0 are shown**, each with its parent chain.
 - **Scores are ranked and explained, not headlined as percentages.** Each score breaks down into what each piece of evidence adds or subtracts, including evidence against.
 - **Evaluation labels:** about 200 pairs, hand-labeled with scores hidden (roughly ±7% precision). A pair is "same" only if both records are the **same legal entity** (another FRN, a rename, a typo, a re-registration); parent/subsidiary, sister and affiliated companies are "different."

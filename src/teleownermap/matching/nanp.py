@@ -16,6 +16,7 @@ number the paper already reports moves. The full matching rerun waits until afte
 
     python -m teleownermap.matching.nanp run [--staging data/nanp_staging.duckdb]
                                              [--main data/teleownermap.duckdb]
+                                             [--model-dir DIR]
     python -m teleownermap.matching.nanp report [--out results/nanp_coverage.md]
     python -m teleownermap.matching.nanp lookup 919-555-0142 [more numbers...]
 """
@@ -322,6 +323,9 @@ def main() -> None:
     parser.add_argument("--staging", type=Path, default=STAGING_DB)
     parser.add_argument("--main", type=Path, default=MAIN_DB)
     parser.add_argument("--out", type=Path, default=REPORT)
+    parser.add_argument(
+        "--model-dir", type=Path, help="run: also save the model here (default: not saved)"
+    )
     parser.add_argument("--min-weight", type=float,
                         help="run: drop pairs below this match weight (default: none)")  # fmt: skip
     args = parser.parse_args()
@@ -337,7 +341,7 @@ def main() -> None:
         print("\n\n".join(str(r) for r in results))
         return
     if args.command == "run":
-        for k, v in run(args.staging, args.main, min_weight=args.min_weight).items():
+        for k, v in run(args.staging, args.main, args.model_dir, args.min_weight).items():
             print(f"{k}: {v}")
     else:
         from teleownermap.nanp_coverage import write_report

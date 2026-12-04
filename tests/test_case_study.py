@@ -80,3 +80,13 @@ def test_report_without_database_has_hand_graphs_only():
     text = cs.report(None)
     assert text.startswith("# Held-out case results")
     assert "Tool run on the FCC data" not in text and "## P12" in text
+
+
+def test_main_out_path(tmp_path, capsys):
+    # M3: --out writes elsewhere and leaves results/case_study.md alone.
+    before = cs.OUT.read_text()
+    out = tmp_path / "merged_x" / "case_study.md"
+    cs.main(["--no-db", "--out", str(out)])
+    assert out.read_text().startswith("#")
+    assert cs.OUT.read_text() == before
+    assert str(out) in capsys.readouterr().out

@@ -9,7 +9,8 @@ Bullet notes to write from (2026-12-03). Numbers from `results/paper_tables.md`.
 - Not used: state corporate registries, OpenCorporates, ICIJ leaks, foreign national registries.
 - Licensees holding only microwave / amateur / GMRS / ship / aircraft / private land-mobile licenses are not loaded.
 - RMD export has no parent/affiliate fields (only on each filing's web page; not ingested).
-- NANP OCN data (2,946 OCN companies, 205,414 number blocks) imported only into a separate staging file; not in the main DB or any other result.
+- NANP OCN data (2,946 OCN companies, 205,414 number blocks) is loaded only in database copies (merge variants A and B); the main database keeps it in a separate staging file (`results/merged_vs_current.md`).
+- The NANP coverage and precision numbers come from the staging run (B's rerun gives the same links).
 - Exact cleaned-name links for 2,567 of 2,946 OCN companies (87.1%, holding 91.3% of assigned blocks); unverified apart from the hand-labeled sample.
 - Exact-name precision 30/30 (95% CI 89–100%): exact-name links only, sampled per OCN, one labeler (`results/nanp_coverage.md`).
 
@@ -35,6 +36,9 @@ Bullet notes to write from (2026-12-03). Numbers from `results/paper_tables.md`.
 **Entity matching**
 - Splink probabilistic matching; records are linked, never merged.
 - 206 pairs, one labeler. Rank-1 precision at 0.9: companies 97–100%; people 84% (95% CI 62–94%, n=19).
+- The paper's version (B) retrains matching, but its labels come from the November sample: 202 of 206 re-placed by B's scores, 4 left out, so B's precision is indicative (`results/merged_b/match_eval.md`).
+- Pairs only B proposes were never labeled.
+- B merges one company with its own parent (Shenandoah Cable Television ↔ Shenandoah Telecommunications Company, 0.991, shared DBA name and address), closing an ownership loop in the unverified view; the report flags it, nothing stops such merges yet (`results/merged_b/negative_controls.md`, Control 11).
 - Threshold fixed before labeling, not tuned.
 - Conservative: most company candidates below 0.9 were the same entity; the "unverified matches" view catches under half of FCC duplicates.
 - Recall only over pairs proposed by blocking, so a renamed company with a different first word and address is never scored.
@@ -62,7 +66,7 @@ Bullet notes to write from (2026-12-03). Numbers from `results/paper_tables.md`.
 - Case reconstruction is a hybrid: scored where bulk data and transfers can rebuild a case; walk-throughs (hand-built graphs + exhibits) for older ones.
 - Planted test (synthetic licensees, marked DB copy): checks the tool behaves as designed, not how often real owners hide this way. Fully secret nominees are undetectable by design.
 - Negative controls: 88 user-verified FRNs of 13 carriers (2 wrong-company FRNs removed). The key names only the top parent, so subsidiaries, former names and disclosed holders can alarm.
-- Parent recovered: documented 54/88 (61.4%), named-upstream 55/88 (62.5%).
+- Parent recovered: documented 54/88 (61.4%), named-upstream 59/88 (67.0%).
 - False alarms as a user sees them (FRNs with ≥1 wrong owner >10%): documented 1 (1.1%, a stale filing); named-upstream 22 (25.0%: 14 stale, 5 data error (all Japan's Ministry of Finance), 4 unresolved; causes overlap; 12 also show a correct owner).
 - Without stale filings: documented 0; named-upstream 9 (10.2%).
 - 40 alarming (control, owner) pairs: 19 actual owner (answer-key errors caught), 13 stale, 4 known holder, 2 family, 1 data error, 1 unresolved.

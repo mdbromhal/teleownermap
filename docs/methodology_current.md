@@ -33,7 +33,7 @@ A reference to the method as it stands (2026-12-04), organized by topic. For the
 | FCC RMD | 2026-11-23 | Robocall Mitigation Database CSV export (user-downloaded) |
 | GLEIF golden copy | 2026-10-30 | LEIs, parent relationships, reporting exceptions |
 | Form 602 exhibits | — | PDFs downloaded by hand (45 pages) |
-| NANPA OCN | 2026-11-23 | Central office code assignments; staging file only, not in the main DB |
+| NANPA OCN | 2026-11-23 | Central office code assignments; staging file in the main DB, loaded in the merge variants' database copies (A, B) |
 
 **FCC ownership (Form 602)**
 - Bulk file holds almost only each filer's newest filing (15,927 filings / 15,749 filers).
@@ -94,7 +94,9 @@ A reference to the method as it stands (2026-12-04), organized by topic. For the
 - Candidates need name JW ≥ 0.88. Shared contacts go in a separate table (`shared_contacts`) as relationship evidence, not identity.
 - Threshold 0.9, fixed before labeling.
 - FRNs with unrelated names flagged (`frn_name_conflicts`); 20,813 of 90,180 FRNs have >1 name.
-- RMD names not in the main matching run (not rerun after the import); matched separately in a staging file:
+- Variant B (the paper's version; database copy): all three models retrained with the RMD names on the FRN entities and NANP loaded; NANP name run repeated against B and its links loaded; models in `results/merged_b/`.
+- Variant A (database copy): the stored NANP and RMD staging links loaded as they are, no retraining.
+- Main database and the current version: RMD names not in the main matching run; matched separately in a staging file:
   - Saved November FCC and GLEIF models reused, no retraining; main DB read-only (`data/rmd_staging.duckdb`).
   - Pairs kept at match weight ≥ 0, top 5 per provider and target; never the provider's own FRN; threshold 0.9.
   - Exact-name pairs counted separately before scoring ("same name, not verified").
@@ -105,6 +107,7 @@ A reference to the method as it stands (2026-12-04), organized by topic. For the
 - Rank-1 precision at ≥0.9: org_fcc 100% (92–100), org_gleif 97% (85–99), person_fcc 84% (62–94; n=19).
 - Below 0.9, still the same entity: companies 87–92%, people 41% → threshold is conservative.
 - Recall only over pairs the blocking rules proposed.
+- Variant B (`results/merged_b/match_eval.md`): each labeled pair placed by B's own rank and score (202 of 206 still stored, 4 left out); org_fcc 100% (92–100; n=43), org_gleif 97% (86–99), person_fcc 84% (62–94); indicative, since pairs only B proposes were never labeled.
 
 ## 6. Ownership model and metrics
 
@@ -158,9 +161,15 @@ A reference to the method as it stands (2026-12-04), organized by topic. For the
 - Rate per FRN out of all 88: false alarm if any alarming owner is wrong, even alongside a correct one.
 - Two rates: as a user sees it, and without stale filings.
 - Results:
-  - Parent recovered: documented 54/88 (61.4%), named-upstream 55/88 (62.5%).
+  - Parent recovered: documented 54/88 (61.4%), named-upstream 59/88 (67.0%).
   - False-alarm FRNs: documented 1 (1.1%), 0 without stale filings; named-upstream 22 (25.0%: 14 stale, 5 data error, 4 unresolved, overlapping), 9 (10.2%) without stale filings.
   - 40 alarming (control, owner) pairs: 19 actual owner, 13 stale, 4 known holder, 2 family, 1 data error, 1 unresolved.
+
+**Merge versions** (`results/merged_vs_current.md`, `tab:merge`)
+- Current, A (links loaded) and B (retrained), each in its own database copy; reports rerun per version into `results/merged_*`.
+- 8 of 10 paper tables identical; A changes only `tab:data`, B `tab:data` and `tab:match`.
+- Negative-control scores identical in all three.
+- On B a closed ownership loop (company merged with its parent) is reported for that view instead of stopping the run.
 
 **RMD coverage** (`results/rmd_coverage.md`)
 - Of 11,593 providers: 17.5% already in DB, 5.4% hold FCC licenses, 13.9% any recorded owner, 6.2% documented owner, 2.5% chain ≥2 hops.
@@ -168,7 +177,8 @@ A reference to the method as it stands (2026-12-04), organized by topic. For the
 
 ## 8. Outputs
 
-- Paper tables: `python -m teleownermap.paper_tables` → `results/paper_tables.{md,tex}`.
+- Paper tables: `python -m teleownermap.paper_tables` → `results/paper_tables.{md,tex}`; per version `--db --results DIR --out DIR` (reports missing from DIR come from `results/` and are listed in the header).
+- Merge comparison: `python -m teleownermap.merged_compare` → `results/merged_vs_current.md`.
 - Figures: `scripts/make_figures.py` (schema/architecture/pipeline), `scripts/make_result_figures.py` (results; numbers parsed from `results/`).
 - Library API (`teleownermap.api`): `find_entity`, `find_person`, `describe`, `ownership(entity_id, snapshot)`; read-only.
 

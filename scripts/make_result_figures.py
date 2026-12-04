@@ -17,6 +17,8 @@ of drawing a partial figure.
 - planted: plants found per pattern and view, against the expected count.
 - match_precision: precision of accepted matches and share of same-entity pairs below the
   threshold, with 95% Wilson intervals.
+- merge: current vs NANP/RMD merge variants A and B: links at score >= 0.9 per matching run
+  and precision with 95% Wilson intervals (numbers parsed as for `tab:merge`).
 - staging_links: NANP and RMD name links to FCC/GLEIF companies: share linked and hand-label
   precision with 95% Wilson intervals (numbers parsed as for the `tab:staging-links` table).
 """
@@ -423,8 +425,18 @@ MATCH_RUNS = {"org_fcc": "Org ↔ org (FCC)", "org_gleif": "Org ↔ GLEIF",
               "person_fcc": "Person ↔ person (FCC)"}  # fmt: skip
 
 
-def parse_match(path: Path = RESULTS / "match_eval.md"):
+# The paper leads with merge variant B (docs/decisions.md, 2026-12-04): its evaluation, when
+# present, is the one the match_precision figure shows.
+LEAD_MATCH_EVAL = RESULTS / "merged_b" / "match_eval.md"
+
+
+def lead_match_eval() -> Path:
+    return LEAD_MATCH_EVAL if LEAD_MATCH_EVAL.exists() else RESULTS / "match_eval.md"
+
+
+def parse_match(path: Path | None = None):
     """{run: (precision (p, lo, hi, n), below-threshold share same (p, lo, hi, n))}."""
+    path = path or lead_match_eval()
     for t in tables(path.read_text()):
         if t[0].startswith("| Run"):
             out = {}
@@ -468,7 +480,10 @@ def match_precision_figure():
     axes[0].set_yticks(range(len(runs)))
     axes[0].set_yticklabels([MATCH_RUNS[r] for r in reversed(runs)])
     axes[0].set_ylim(-0.6, len(runs) - 0.2)
-    fig.supxlabel("Estimate with 95% Wilson interval (hand-labeled sample)", fontsize=6.5,
+    lead = lead_match_eval() == LEAD_MATCH_EVAL
+    fig.supxlabel("Estimate with 95% Wilson interval (hand-labeled sample"
+                  + ("; variant B, November labels re-placed by B's scores: indicative)"
+                     if lead else ")"), fontsize=6.5,
                   color=MUTED, y=0.02)  # fmt: skip
     return fig
 
@@ -628,6 +643,53 @@ def staging_links_figure():
     return fig
 
 
+# --- NANP/RMD merge variants ------------------------------------------------------------------
+
+MERGE_RUNS = {"org_fcc": "FCC company ↔\nFCC company", "org_gleif": "FCC company ↔\nGLEIF"}
+MERGE_VERSIONS = {"current": ("Current", UNKNOWN), "A": ("A: links loaded", SEQ[2]),
+                  "B": ("B: retrained", BLUE)}  # fmt: skip
+
+
+def merge_figure():
+    from teleownermap.merged_compare import merge_facts
+
+    f = merge_facts(RESULTS)
+    if f is None:
+        raise ValueError("merge figure needs results/merged_current, merged_a and merged_b")
+    vs = f["versions"]
+    runs = list(MERGE_RUNS)
+    fig, (bars, prec) = plt.subplots(1, 2, figsize=(6.0, 2.2), sharey=True)
+    fig.subplots_adjust(left=0.17, right=0.98, wspace=0.12, top=0.8, bottom=0.27)
+    h = 0.26
+    top = max(int(vs[v]["runs"][r]["links"].replace(",", "")) for v in vs for r in runs)
+    for i, run in enumerate(runs):
+        y0 = len(runs) - 1 - i
+        for j, (v, (label, color)) in enumerate(MERGE_VERSIONS.items()):
+            y = y0 + h * (1 - j)
+            n = int(vs[v]["runs"][run]["links"].replace(",", ""))
+            bars.barh(y, n, height=h * 0.9, color=color, label=label if i == 0 else None)
+            bars.text(n + top * 0.015, y, f"{n:,}", va="center", fontsize=6, color=INK)
+            r = vs[v]["runs"][run]
+            prec.plot([r["lo"], r["hi"]], [y, y], color=color, linewidth=1.6,
+                      solid_capstyle="round")  # fmt: skip
+            prec.plot([r["p"]], [y], "o", color=color, markersize=4, markeredgecolor=SURFACE,
+                      markeredgewidth=1)  # fmt: skip
+    bars.set_xlim(0, top * 1.22)
+    bars.set_title("Links at score ≥ 0.9", fontsize=6.8, color=INK, loc="left")
+    prec.set_xlim(0.5, 1.02)
+    prec.set_xticks([0.5, 0.75, 1])
+    prec.set_xticklabels(["50%", "75%", "100%"])
+    prec.set_title("Precision (95% Wilson interval;\nB re-places the November labels)",
+                   fontsize=6.8, color=INK, loc="left")  # fmt: skip
+    for ax in (bars, prec):
+        recessive(ax)
+    bars.set_yticks(range(len(runs)))
+    bars.set_yticklabels([MERGE_RUNS[r] for r in reversed(runs)])
+    bars.set_ylim(-0.55, len(runs) - 0.45)
+    fig.legend(loc="lower center", ncol=3, frameon=False, fontsize=6.3, handlelength=1.2)
+    return fig
+
+
 FIGURES = {
     "dev_cases": dev_cases_figure,
     "negative_controls": negative_controls_figure,
@@ -635,6 +697,7 @@ FIGURES = {
     "planted": planted_figure,
     "match_precision": match_precision_figure,
     "staging_links": staging_links_figure,
+    "merge": merge_figure,
 }
 
 

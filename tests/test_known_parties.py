@@ -153,3 +153,10 @@ def test_score_unlabeled_counts_as_false_and_correct_labels_do_not():
     assert not any(x.false_alarm for v in s.values() for x in v)
     report = kp.score_report(s, labels)
     assert "| documented | 2 of 3 (66.7%) | 2 | 2 | 0 of 3 (0.0%) | 0 | 0 of 3 (0.0%) |" in report
+
+
+def test_score_cli_report_and_out(tmp_path):
+    # M3: --report/--out write a variant's scores elsewhere; defaults reproduce results/.
+    out = tmp_path / "merged_x" / "scores.md"
+    kp.main(["score", "--report", str(kp.OUT), "--out", str(out)])
+    assert out.read_text() == kp.SCORES.read_text()

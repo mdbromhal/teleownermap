@@ -176,7 +176,10 @@ def summarize(
     res: dict[str, LicenseeResult],
     names: dict[str, str],
     upstream: dict[str, dict[str, float | None]],
+    loop_names: dict[str, str] | None = None,
 ) -> list[str]:
+    """`loop_names` names the merged entities of a view with a closed loop; it is kept apart
+    from `names`, which decides which owners count as the expected parent."""
     lines = [
         f"### Control {c.control_id} · FRN {c.frn}",
         f"- Licensee: {c.licensee_names[:160]}",
@@ -186,6 +189,20 @@ def summarize(
     target = _core(c.expected_top_parent)
     for view, r in res.items():
         o = r.ownership
+        if o is None:
+            ln = loop_names or {}
+            merged = "; ".join(
+                f"{ln.get(a.record, a.record)} (`{a.record}`) into "
+                f"{ln.get(a.node, a.node)} (`{a.node}`), score {a.score:.3f}"
+                for a in sorted(r.graph.aliases, key=lambda a: (a.node, a.record))
+            )
+            lines.append(
+                f"- **{view}**: {len(r.graph.stakes)} links walked; closed ownership loop: "
+                "every share combination keeps ownership circling between companies, so no "
+                "ownership metrics for this view (the unverified matches likely merge a "
+                f"company with its owner). Matches merged here: {merged or 'none'}"
+            )
+            continue
         known = {k: v for k, v in o.probabilities.items() if not k.startswith("unknown")}
         # Ties keep the walk's order: known_parties scores the owners printed here, so a
         # different tie-break would change which owners are scored (checked 2026-12-04).
@@ -285,16 +302,26 @@ def run(
         if not con.execute("SELECT 1 FROM entities WHERE entity_id = ?", [start]).fetchone():
             out += [f"### Control {c.control_id} · FRN {c.frn}", "- not in the database", ""]
             continue
-        res = analyze_entity(con, start, snapshot, rule=rule)  # start == c_start(c)
-        ids, upstream = {start}, {}
+        # A closed loop in the unverified view is reported, not raised (user, 2026-12-04).
+        res = analyze_entity(con, start, snapshot, rule=rule, loop_views=("unverified",))
+        ids, upstream, loop_ids = {start}, {}, set()
         for view, r in res.items():
             nodes = sorted(
                 {start} | {s.owner for s in r.graph.stakes} | {a.record for a in r.graph.aliases}
             )
             upstream[view] = named_upstream(con, nodes, snapshot, rule.dropped)
-            ids |= set(r.ownership.probabilities) | set(r.control) | set(upstream[view])
+            owners = set(r.ownership.probabilities) if r.ownership else set()
+            if r.ownership is None:
+                loop_ids |= {x for a in r.graph.aliases for x in (a.record, a.node)}
+            ids |= owners | set(r.control) | set(upstream[view])
+        # "Reached in the named-upstream view" checks every walked owner's name, so all of
+        # them need one (before 2026-12-04 only printed owners were named, missing 4 FRNs).
+        ids |= {st.owner for st in res["named_upstream"].graph.stakes}
         names = entity_names(con, sorted(ids))
-        out += summarize(c, res, names, upstream) + [""]
+        # Separate lookup, so the loop message never decides which owners count as the
+        # parent (it did on variant B before the line above existed; 2026-12-04).
+        loop_names = entity_names(con, sorted(loop_ids)) if loop_ids else {}
+        out += summarize(c, res, names, upstream, loop_names) + [""]
         d, m = res["documented"].ownership, res["named_upstream"].ownership
         target = _core(c.expected_top_parent)
 

@@ -161,3 +161,23 @@ def test_entity_names_picks_newest_dated_name_then_most_records_then_alphabetica
         )
     names = entity_names(con, ["frn:1", "frn:2", "frn:9"])
     assert names == {"frn:1": "Lic New LLC", "frn:2": "Mid Holdings LLC", "frn:9": "Alpha"}
+
+
+def test_parent_walked_but_never_printed_still_counts_as_reached(monkeypatch):
+    # Regression (2026-12-04): "reached in the named-upstream view" only recognized owners
+    # whose names were looked up for printing. Here Parent is walked in that view but is not
+    # an endpoint (its share passes to its owner), not a controller and, with the printed
+    # "named upstream" lists stubbed out, never printed; it must still count.
+    from teleownermap import negative_controls as nc
+
+    con = _db()
+    con.execute("INSERT INTO entities (entity_id, entity_type) VALUES ('frn:5', 'person')")
+    con.execute(
+        "INSERT INTO relationships (rel_id, interested_party_id, subject_entity_id, "
+        "interest_type, graph, share_min, share_max, basis, assertion_status, record_id) "
+        "VALUES ('top', 'frn:5', 'frn:3', 'shareholding', 'equity', 1.0, 1.0, 'documented', "
+        "'stated', 'r')"
+    )
+    monkeypatch.setattr(nc, "named_upstream", lambda *a, **k: {})
+    text = run(con, [ControlFrn("1", "1", "Lic LLC", "Parent Inc.", "yes", "")], SNAP)
+    assert "reached in the named-upstream view: 1." in text

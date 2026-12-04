@@ -6,10 +6,12 @@ structures, negative controls and RMD coverage are read from their reports in `r
 data-scale counts and owner types for the negative-control alarms come from a read-only
 look at the database. Rerun the underlying reports first if their inputs changed.
 
-    python -m teleownermap.paper_tables [--db PATH]
+    python -m teleownermap.paper_tables [--db PATH] [--results DIR] [--out DIR]
 
 Writes results/paper_tables.md and results/paper_tables.tex (booktabs; wide tables use
-`table*`).
+`table*`). For a merged variant, `--results` reads the reports from another folder (e.g.
+results/merged_a/); a report missing there is read from results/ and listed in both outputs'
+headers. `--out` sets the output folder (default results/).
 """
 
 from __future__ import annotations
@@ -37,6 +39,19 @@ from teleownermap.negative_controls import CONTROLS, DEFAULT_DB, ROOT, frn_paren
 RESULTS = ROOT / "results"
 OUT_MD = RESULTS / "paper_tables.md"
 OUT_TEX = RESULTS / "paper_tables.tex"
+REPORTS = ("negative_controls.md", "nanp_coverage.md", "match_eval.md", "planted.md",
+           "rmd_coverage.md", "rmd_matching.md")  # fmt: skip
+
+
+def report_path(name: str, results: Path = RESULTS) -> Path:
+    """`results/<name>` if the folder has it, else the main `results/` copy."""
+    path = results / name
+    return path if path.exists() else RESULTS / name
+
+
+def fallbacks(results: Path = RESULTS) -> list[str]:
+    """Reports read from the main `results/` because `results` lacks them."""
+    return [n for n in REPORTS if report_path(n, results) != results / n]
 
 
 @dataclass
@@ -86,18 +101,24 @@ def data_scale(con: duckdb.DuckDBPyConnection, nanp_text: str | None = None) -> 
                              "transfers)",
              "gleif_golden_copy": "GLEIF golden copy (promoted LEIs and parent chains)",
              "fcc_rmd": "FCC Robocall Mitigation Database (CSV export)",
-             "fcc_exhibit": "Form 602 exhibits (user-downloaded PDFs, pages)"}  # fmt: skip
+             "fcc_exhibit": "Form 602 exhibits (user-downloaded PDFs, pages)",
+             "nanpa_co_codes": "NANPA Central Office Code assignments (OCNs, number "
+                               "blocks)"}  # fmt: skip
     rows = []
+    types = set()
     for st, snaps, n in con.execute(
         "SELECT s.source_type, "
         "string_agg(DISTINCT s.snapshot_label, ', ' ORDER BY s.snapshot_label), count(*) "
         "FROM records r JOIN sources s USING (source_id) GROUP BY 1 ORDER BY 3 DESC"
     ).fetchall():
         rows.append([names.get(st, st), snaps or "", f"{n:,}"])
-    nanp = (f"{nanp_blocks(nanp_text):,} code blocks (staging file)" if nanp_text
-            else "staging file")  # fmt: skip
-    rows.append(["NANPA Central Office Code assignments (OCNs, number blocks)",
-                 "2026-11-23", nanp])  # fmt: skip
+        types.add(st)
+    in_db = "nanpa_co_codes" in types  # a merge variant (docs/decisions.md, 2026-12-04)
+    if not in_db:
+        nanp = (f"{nanp_blocks(nanp_text):,} code blocks (staging file)" if nanp_text
+                else "staging file")  # fmt: skip
+        rows.append(["NANPA Central Office Code assignments (OCNs, number blocks)",
+                     "2026-11-23", nanp])  # fmt: skip
     ents = dict(con.execute("SELECT entity_type, count(*) FROM entities GROUP BY 1").fetchall())
     rels = dict(con.execute("SELECT graph, count(*) FROM relationships GROUP BY 1").fetchall())
     gleif = con.execute("SELECT count(*) FROM gleif_entities").fetchone()[0]
@@ -112,20 +133,40 @@ def data_scale(con: duckdb.DuckDBPyConnection, nanp_text: str | None = None) -> 
          f"{rels.get('equity', 0):,} equity links, {rels.get('control', 0):,} control "
          f"links, {rels.get('none', 0):,} other relationships (contacts, filers, named "
          f"indirect holders and holdings, transfers). {gleif:,} GLEIF entities staged; "
-         f"{links:,} stored \"possibly same\" match candidates. NANP data and the NANP and "
-         "RMD name matching are kept in separate staging files, not the main database."],
+         f"{links:,} stored \"possibly same\" match candidates. "
+         + ("NANP data and the NANP and RMD name links are loaded (merge variant)." if in_db
+            else "NANP data and the NANP and RMD name matching are kept in separate staging "
+                 "files, not the main database.")],
     )  # fmt: skip
+
+
+_RESCORED = re.compile(r"Labels re-placed by this database's own scores: (\d+) labeled pairs "
+                       r"still stored(?: \((\d+) in a different stratum[^)]*\))?, (\d+) no "
+                       r"longer stored")  # fmt: skip
 
 
 def match_accuracy(text: str) -> Table:
     header, rows = md_table(text)
+    m = _RESCORED.search(text)
+    caption = "Entity-matching accuracy on 206 hand-labeled pairs (one labeler)."
+    extra = []
+    if m:  # a rerun evaluated with the November labels (merge variant B)
+        caption = (
+            f"Entity-matching accuracy after retraining, on {m.group(1)} of the 206 "
+            "November hand-labeled pairs still proposed (one labeler; indicative)."
+        )
+        extra = [f"Labels re-placed by this version's own scores: {m.group(1)} pairs still "
+                 f"stored ({m.group(2) or 0} in a different stratum), {m.group(3)} no longer "
+                 "stored and left out; pairs only this version proposes were never labeled, "
+                 "so these estimates are indicative."]  # fmt: skip
     return Table(
-        "tab:match", "Entity-matching accuracy on 206 hand-labeled pairs (one labeler).",
+        "tab:match", caption,
         ["Run", "Precision, rank-1 at $\\geq$0.9", "Links at threshold",
          "Same entity among links below", "Est. same pairs below"],
         [[_plain(c) for c in r] for r in rows],
         ["Intervals are 95% Wilson intervals; estimates weight each stratum by its share of "
-         "stored links. Recall is relative to the candidates the blocking rules proposed."],
+         "stored links. Recall is relative to the candidates the blocking rules proposed."]
+        + extra,
     )  # fmt: skip
 
 
@@ -447,6 +488,36 @@ def staging_links(nanp_text: str, rmd_text: str) -> Table:
     )  # fmt: skip
 
 
+def merge_table(f: dict) -> Table:
+    """tab:merge: current vs merge variants A and B, only the numbers that differ."""
+    vs = f["versions"]
+    order = ["current", "A", "B"]
+    runs = {"org_fcc": "FCC company ↔ FCC company", "org_gleif": "FCC company ↔ GLEIF",
+            "person_fcc": "FCC person ↔ FCC person"}  # fmt: skip
+    rows = [["NANP data in the database"] + ["yes" if vs[v]["nanp_in_db"] else
+                                             "no (staging file)" for v in order],
+            ["GLEIF records promoted"] + [vs[v]["gleif"] for v in order],
+            ["Stored \"possibly same\" candidates"]
+            + [vs[v]["candidates"] for v in order]]  # fmt: skip
+    for run, label in runs.items():
+        if all(run in vs[v]["runs"] for v in order):
+            rows.append([f"{label}: links at ≥ 0.9"] + [vs[v]["runs"][run]["links"] for v in order])
+            rows.append([f"{label}: precision"] + [vs[v]["runs"][run]["precision"]
+                                                   for v in order])  # fmt: skip
+    same = ", ".join(t for t in f["identical"] if t not in ("tab:data", "tab:match"))
+    return Table(
+        "tab:merge", "Connecting the NANP and RMD data: current version, variant A (staging "
+        "links loaded, no retraining) and variant B (all matching retrained with the RMD and "
+        "NANP names).",
+        ["", "Current", "A: links loaded", "B: retrained"], rows,
+        [f"Identical in all three versions: {same}. Only rank-1 links at score ≥ 0.9 enter "
+         "the unverified-matches view in every version. B's precision re-places the November "
+         "hand labels (one labeler) by B's own scores, so it is indicative; pairs only B "
+         "proposes were never labeled. Source: results/merged_vs_current.md."],
+        wide=True,
+    )  # fmt: skip
+
+
 # --- Output ---------------------------------------------------------------------------
 
 _TEX = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "#": r"\#", "_": r"\_",
@@ -497,40 +568,77 @@ def to_tex(t: Table) -> str:
     ])  # fmt: skip
 
 
-def build(db: Path | None = DEFAULT_DB) -> list[Table]:
+def build(db: Path | None = DEFAULT_DB, results: Path = RESULTS) -> list[Table]:
     con = duckdb.connect(str(db), read_only=True) if db and db.exists() else None
-    neg = (RESULTS / "negative_controls.md").read_text()
+
+    def read(name: str) -> str:
+        return report_path(name, results).read_text()
+
+    neg = read("negative_controls.md")
     tables = []
-    nanp_text = (RESULTS / "nanp_coverage.md").read_text()
+    nanp_text = read("nanp_coverage.md")
     if con is not None:
         tables.append(data_scale(con, nanp_text))
     tables += [
-        match_accuracy((RESULTS / "match_eval.md").read_text()),
+        match_accuracy(read("match_eval.md")),
         dev_cases(),
         held_out_cases(),
-        planted((RESULTS / "planted.md").read_text()),
+        planted(read("planted.md")),
         negative_controls(neg),
         alarms(neg, con),
-        rmd((RESULTS / "rmd_coverage.md").read_text()),
-        staging_links(nanp_text, (RESULTS / "rmd_matching.md").read_text()),
+        rmd(read("rmd_coverage.md")),
+        staging_links(nanp_text, read("rmd_matching.md")),
     ]  # fmt: skip
     if con is not None:
         tables.append(held_out_tool(con))
+    from teleownermap.merged_compare import merge_facts
+
+    facts = merge_facts(RESULTS)
+    if facts:
+        tables.append(merge_table(facts))
     return tables
 
 
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--db", type=Path, default=DEFAULT_DB)
+    p.add_argument(
+        "--results",
+        type=Path,
+        default=RESULTS,
+        help="folder to read the reports from; missing ones come from results/",
+    )
+    p.add_argument("--out", type=Path, default=RESULTS, help="output folder (default results/)")
     args = p.parse_args(argv)
-    tables = build(args.db)
-    OUT_MD.write_text("# Paper tables\n\nGenerated by `python -m teleownermap.paper_tables` "
-                      "from the reports in `results/` and the database. LaTeX versions: "
-                      "`results/paper_tables.tex` (needs `booktabs` and `graphicx`).\n\n"
+    tables = build(args.db, args.results)
+    src, out = _rel(args.results), _rel(args.out)
+    missing = fallbacks(args.results)
+    note = (f"Not in `{src}`, read from `results/`: " + ", ".join(f"`{n}`" for n in missing)
+            if missing else "")  # fmt: skip
+    if args.results.resolve() != RESULTS.resolve() or args.db != DEFAULT_DB:
+        note = f"Database: `{_rel(args.db)}`. " + note
+    out_md, out_tex = args.out / OUT_MD.name, args.out / OUT_TEX.name
+    args.out.mkdir(parents=True, exist_ok=True)
+    out_md.write_text("# Paper tables\n\nGenerated by `python -m teleownermap.paper_tables` "
+                      f"from the reports in `{src}` and the database. LaTeX versions: "
+                      f"`{out}paper_tables.tex` (needs `booktabs` and `graphicx`).\n\n"
+                      + (note.strip() + "\n\n" if note else "")
                       + "\n".join(to_md(t) for t in tables))  # fmt: skip
-    OUT_TEX.write_text("% Generated by python -m teleownermap.paper_tables; needs booktabs, "
-                       "graphicx.\n\n" + "\n".join(to_tex(t) for t in tables))  # fmt: skip
-    print(f"Wrote {OUT_MD} and {OUT_TEX} ({len(tables)} tables)")
+    out_tex.write_text("% Generated by python -m teleownermap.paper_tables; needs booktabs, "
+                       "graphicx.\n" + (f"% {note.strip()}\n" if note else "") + "\n"
+                       + "\n".join(to_tex(t) for t in tables))  # fmt: skip
+    print(f"Wrote {out_md} and {out_tex} ({len(tables)} tables)")
+    if missing:
+        print("Read from results/ (not in the --results folder): " + ", ".join(missing))
+
+
+def _rel(path: Path) -> str:
+    """Repo-relative folder or file for the output headers (`results/` by default)."""
+    try:
+        text = str(path.resolve().relative_to(ROOT))
+    except ValueError:
+        text = str(path)
+    return text + "/" if path.is_dir() or not path.suffix else text
 
 
 if __name__ == "__main__":

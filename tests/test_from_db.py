@@ -279,3 +279,31 @@ def test_named_links_through_a_loop_do_not_crash():
     stakes = [_stake("x", "y", 0.5), _stake("y", "x", 0.5), _stake("x", "frn:L", 0.3),
               _stake("y", "frn:L", 0.3)]  # fmt: skip
     drop_repeated_named(stakes, [])
+
+
+def test_closed_loop_in_listed_view_gives_no_ownership():
+    # Y owns all of X, B owns all of Y, and an unverified match pools B into X: in the
+    # unverified view ownership only circles. Listed views report it (ownership None);
+    # unlisted views still raise (merge round, 2026-12-04).
+    from teleownermap.metrics.ownership import ClosedOwnershipLoopError
+
+    con = connect()
+    con.execute("INSERT INTO sources (source_id, source_type, retrieved_at, sha256) "
+                "VALUES ('s', 't', now(), 'x')")  # fmt: skip
+    con.execute("INSERT INTO records VALUES ('r', 's', 'x', NULL, 't')")
+    for eid in ("frn:X", "frn:Y", "frn:B"):
+        con.execute("INSERT INTO entities (entity_id, entity_type) VALUES (?, 'company')", [eid])
+    for rid, owner, owned in (("e1", "frn:Y", "frn:X"), ("e2", "frn:B", "frn:Y")):
+        con.execute(
+            "INSERT INTO relationships (rel_id, interested_party_id, subject_entity_id, "
+            "interest_type, graph, share_min, share_max, basis, assertion_status, record_id) "
+            "VALUES (?, ?, ?, 'x', 'equity', 1.0, 1.0, 'documented', 'stated', 'r')",
+            [rid, owner, owned],
+        )
+    con.execute("INSERT INTO match_links VALUES ('m1', 'frn:X', 'frn:B', 'v', 0.99, 1)")
+    with pytest.raises(ClosedOwnershipLoopError):
+        analyze_entity(con, "frn:X", SNAP)
+    res = analyze_entity(con, "frn:X", SNAP, loop_views=("unverified",))
+    assert res["unverified"].ownership is None
+    assert [a.record for a in res["unverified"].graph.aliases] == ["frn:B"]
+    assert res["documented"].ownership.probabilities  # other views computed as usual

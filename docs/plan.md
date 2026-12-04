@@ -148,8 +148,8 @@ Round 3 (2026-12-04, today only; decided 2026-12-04, details in `docs/coordinati
 ## Stretch / after deadline
 Deferred from weeks 6–8 on 2026-12-04 (each would change numbers the paper reports, or needs data or user time not available before Dec 7):
 - [x] ~~NANP label sample: the user labels ~30–50 exact-name OCN links to measure name-only precision~~ moved to weeks 7–8 (Round 3) on 2026-12-04; returns here if the labeling doesn't happen today
-- [ ] Rerun full matching with RMD and NANP names (not before Dec 7, decided 2026-12-03)
-- [ ] Load the NANP staging file and the RMD staging links into the main database (staging files `data/nanp_staging.duckdb`, `data/rmd_staging.duckdb`; left out of Round 3, 2026-12-04)
+- [ ] Rerun full matching with RMD and NANP names (not before Dec 7, decided 2026-12-03) — run side by side on 2026-12-04 as merge variant B in a database copy (`data/teleownermap.merged_b.duckdb`, `results/merged_b/`); still to do: the same rerun in the main database
+- [ ] Load the NANP staging file and the RMD staging links into the main database (staging files `data/nanp_staging.duckdb`, `data/rmd_staging.duckdb`; left out of Round 3, 2026-12-04) — done on 2026-12-04 in copies only (variant A `data/teleownermap.merged_a.duckdb`, `python -m teleownermap.merge_staging`); still to do in the main database
 - [ ] RMD threshold experiment: label samples at 0.7–0.9, 0.5–0.7 and exact-name-only pairs, rerun keeping all pairs (as the NANP run does), then compare precision and coverage per threshold (decided 2026-12-04: threshold stays 0.9 for the paper)
 - [ ] NANP: measure precision of the Splink name-only candidates (only exact-name links were labeled, 2026-12-04)
 - [ ] Revisit cross-source entity-type conflicts and which GLEIF columns staging keeps
@@ -158,6 +158,9 @@ Deferred from weeks 6–8 on 2026-12-04 (each would change numbers the paper rep
 - [ ] Docker: one full real setup run to test it (built 2026-12-04, never run end to end; hours, ~20 GB)
 - [ ] Optional: open FCC 15-104 ¶¶ 14–17 to fill P4 row 7 (and get an FCC "found" de facto control label)
 - [ ] User: review `results/rmd_coverage.md`
+- [ ] Matching: stop or flag rank-1 links that merge a company with its own owner or subsidiary (found on variant B, 2026-12-04: Shenandoah Cable Television merged with its parent Shenandoah Telecommunications Company via a shared DBA name and address, closing an ownership loop in the unverified view; reported, not fixed, `docs/methodology.md`)
+- [ ] Evaluate variant B's matching with a label sample drawn from B's own candidates (its `match_eval.md` re-places the November labels by B's scores, so it is indicative only; decided 2026-12-04)
+- [ ] After Dec 7: delete the merge database copies `data/teleownermap.merged_a.duckdb` (8.5 GB), `data/teleownermap.merged_b.duckdb` (9.1 GB) and `data/nanp_staging.merged_b.duckdb` (kept until then so results can be rechecked; decided 2026-12-04)
 - [ ] Confirm which NANP/OCN source the advisor meant (NANP was built from the NANPA files in `data/snapshots/nanpa/2026-11-23/`)
 
 Earlier stretch items:

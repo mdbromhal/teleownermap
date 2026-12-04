@@ -14,8 +14,8 @@ Bullet notes to write the paper's Future Work from (D10, 2026-12-04). One item p
 ## NANP and RMD (staging data)
 
 - **Load NANP into the main database** (staging file written in the main schema so the same command can do it). — *Main DB read-only for the parallel sessions until Dec 7; loading could shift numbers treated as final.* — `decisions.md` l. 258, 278; `plan.md` week 6 NANP item.
-- **Rerun full matching with RMD and NANP names.** — *Would change numbers the paper reports; decided not before Dec 7.* — `plan.md` Stretch; `decisions.md` l. 290.
-- **Load the RMD staging links into the main database** (with NANP). — *Main DB read-only until Dec 7; links stay in `data/rmd_staging.duckdb`.* — `plan.md` Stretch; `coordination.md` A5.
+- **Rerun full matching with RMD and NANP names in the main database.** — *Would change numbers the paper reports; decided not before Dec 7. Run side by side on 2026-12-04 as merge variant B in a database copy; the main database is unchanged.* — `plan.md` Stretch; `decisions.md` l. 290 and 2026-12-04 merge entries; `results/merged_b/`.
+- **Load the RMD staging links into the main database** (with NANP). — *Main DB read-only until Dec 7; links stay in `data/rmd_staging.duckdb`. Loaded on 2026-12-04 in a copy only (merge variant A).* — `plan.md` Stretch; `coordination.md` A5 and merge round.
 - **RMD threshold experiment:** label samples at 0.7–0.9, 0.5–0.7 and exact-name-only pairs (rerun keeping all pairs), then compare precision and coverage per threshold. — *User won't label more before the deadline; 0.9 kept for the paper.* — `decisions.md` (2026-12-04, RMD threshold); `coordination.md` A0c.
 - **Verify RMD "same name" pairs** (1,168 new / 2,136 all providers with an exact-name partner at any score). — *Labels cover only the ≥ 0.9 tier.* — `results/rmd_matching.md`; `decisions.md` (2026-12-04).
 - **Measure NANP Splink name-only precision** (only exact-name links were labeled). — *Out of Round 3's scope.* — `results/nanp_coverage.md`.
@@ -33,6 +33,7 @@ Bullet notes to write the paper's Future Work from (D10, 2026-12-04). One item p
 - **Fix FRN sharing** (directors/subsidiaries filed under the filer's own FRN fold into one entity, e.g. Doyon, Limited): separate entities with "listed under FRN X" as evidence, then rebuild, rerun matching and re-label person pairs. — *Needs a rebuild and re-labeling; company results hold up.* — `plan.md` Stretch (earlier items); `decisions.md` l. 189; limitations draft "Shared FRNs".
 - **Cross-source entity-type conflicts and which GLEIF columns staging keeps.** — *Would change reported numbers.* — `plan.md` Stretch; `decisions.md` l. 290.
 - **Recall beyond the blocking rules** (a renamed company with a different first word and address is never scored); transliteration-aware name comparison was planned. — *Stated as a limitation.* — limitations draft "Entity matching"; `proposed_future_methodology.md` l. 13.
+- **Guard against matches that merge a company with its own owner or subsidiary.** On variant B a new link (score 0.991, shared DBA name and address) merged Shenandoah Cable Television with its parent, closing an ownership loop in the unverified view; the report now says so instead of stopping. — *Found on 2026-12-04; only reported.* — `methodology.md` (2026-12-04, closed loops); `decisions.md` (2026-12-04).
 - **Named-upstream view built on the unverified-matches view** instead of the documented view. — *Changed one thing at a time; to revisit.* — `plan.md` Stretch (earlier items); `decisions.md` l. 208.
 
 ## Tool features
@@ -48,12 +49,15 @@ Bullet notes to write the paper's Future Work from (D10, 2026-12-04). One item p
 
 ## Evaluation
 
+- **Evaluate a full matching rerun with its own label sample.** Variant B's precision re-places the November labels by B's scores (202 of 206 still stored), so it is indicative, not a fresh random sample. — *Labels drawn before the rerun; no time to label again.* — `decisions.md` (2026-12-04, evaluate B); `results/merged_b/match_eval.md`.
 - **Bigger ground truth** (7 dev + 5 held-out cases) and **more than one labeler** (all match labels by one person). — *Stated as limitations.* — limitations draft "Evaluation", "Entity matching".
 - **Negative controls' open notes:** ATN's missing Exhibit 21 URL, #17's unopened FCC orders, Deutsche Telekom's stake from a primary source (10-K/proxy) instead of a secondary summary. — *Optional, not reached.* — `proposed_future_methodology.md` l. 23; `methodology.md` l. 13; `ground_truth/negative_controls.csv` row 3.
 - **P4 row 7 from FCC 15-104 ¶¶ 14–17** (an FCC "found" de facto control label). — *Optional; not opened before the deadline.* — `plan.md` Stretch.
 - **Confirm the 8 GB RAM / ~20 GB disk target** with one full real setup run (Docker never run end to end). — *Takes hours.* — `plan.md` Stretch; limitations draft "Hardware".
 
 ## Not for the paper (project chores)
+
+- After Dec 7: delete the merge database copies (`data/teleownermap.merged_{a,b}.duckdb`, `data/nanp_staging.merged_b.duckdb`). — `decisions.md` (2026-12-04).
 
 - User: review `results/rmd_coverage.md`. — `plan.md` Stretch.
 - Confirm which NANP/OCN source the advisor meant. — `plan.md` Stretch.

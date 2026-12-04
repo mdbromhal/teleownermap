@@ -386,3 +386,34 @@ def test_text_labeler_answers_notes_back_and_quit(con, tmp_path, capsys):
     assert "SAME LEGAL ENTITY" in out and "PUBLIC" in out  # the help explains both
     assert "RECORD A" in out and "RECORD B" in out and "=" * 78 in out
     assert "Please type s, d, u" in out  # invalid key is explained, not ignored
+
+
+def test_evaluate_rescore_places_labels_by_current_scores(con, tmp_path):
+    # M2: on a rerun database, labels move to the stratum their pair now has; pairs no
+    # longer stored are left out and counted. Without rescore the drawn stratum is used.
+    from teleownermap.matching import label
+
+    rows = label.draw_sample(con, 40)
+    for r in rows:
+        r["label"] = "same"
+    rows[0]["stratum"] = "rank1 0.0-0.5" if rows[0]["stratum"] != "rank1 0.0-0.5" else "rank2-5"
+    gone = {
+        "entity_a": "frn:none1",
+        "entity_b": "frn:none2",
+        "run": "org_fcc",
+        "stratum": "rank1 0.99-1.01",
+        "label": "different",
+        "note": "",
+        "labeled_at": "",
+    }
+    kept, counts = label.restratify(con, [*rows, gone])
+    assert counts == {"kept": len(rows), "moved": 1, "not_stored": 1}
+    assert len(kept) == len(rows) and all(r["entity_a"] != "frn:none1" for r in kept)
+    # Reversed direction finds the same stored pair.
+    flipped = {**rows[1], "entity_a": rows[1]["entity_b"], "entity_b": rows[1]["entity_a"]}
+    assert label.restratify(con, [flipped])[1]["kept"] == 1
+    path = tmp_path / "labels.csv"
+    label.write_labels([*rows, gone], path)
+    report = label.evaluate(con, path, rescore=True)
+    assert "re-placed" in report and f"{len(rows) + 1} of {len(rows) + 1} pairs labeled" in report
+    assert "re-placed" not in label.evaluate(con, path)

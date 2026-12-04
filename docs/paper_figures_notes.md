@@ -16,7 +16,7 @@ Notes for writing the captions of the six results figures. Each figure is in `re
 
 - Source: `results/negative_control_scores.md` (`tab:alarms`).
 - Left panel: the 88 FRNs per view, split into no alarm / correct alarms only / false and correct alarms / false only. Right panel: the alarming (control, owner) pairs by reviewed label.
-- Caption numbers: parent recovered **54 of 88 (61.4%) documented, 55 of 88 (62.5%) named-upstream**. False-alarm FRNs **1 of 88 (1.1%) documented, 22 of 88 (25.0%) named-upstream**; without stale filings **0 and 9 of 88 (10.2%)**.
+- Caption numbers: parent recovered **54 of 88 (61.4%) documented, 59 of 88 (67.0%) named-upstream**. False-alarm FRNs **1 of 88 (1.1%) documented, 22 of 88 (25.0%) named-upstream**; without stale filings **0 and 9 of 88 (10.2%)**.
 - An alarm = an owner outside the expected parent with more than 10% of an FRN. Correct alarms are labeled actual owner, family or known holder; wrong ones are stale filing, data error or unresolved (no outsiders found).
 - Per-FRN causes overlap (one FRN can have several), so the right panel counts owner pairs, which don't.
 - Not printed in the figure: segments of 1 (documented: 1 actual owner, 1 family, 1 false-only FRN; named-upstream: 1 unresolved and 1 data-error pair). Give these in the caption or point to `tab:alarms`.
@@ -40,7 +40,7 @@ Notes for writing the captions of the six results figures. Each figure is in `re
 
 ## `match_precision`: entity matching
 
-- Source: `results/match_eval.md`. 206 hand-labeled pairs, one labeler.
+- Source: `results/merged_b/match_eval.md` when present (the paper leads with variant B, 2026-12-04), else `results/match_eval.md`. B's numbers: the 206 November hand-labeled pairs (one labeler) re-placed by B's own scores, 202 still stored, so indicative (the axis label says so); B's org ↔ org FCC 100% (43 labeled), org ↔ GLEIF 97%, person 84%; below 0.9: 94%, 85%, 41%. The current-version numbers below stay in `tab:merge` and fig. `merge`.
 - Left: precision of rank-1 matches at score ≥ 0.9 (org ↔ org FCC 100%, org ↔ GLEIF 97%, person ↔ person 84%). Right: share of stored candidates below 0.9 that are the same entity (92%, 87%, 41%).
 - Intervals are 95% Wilson intervals on the effective sample size, with strata weighted by their share of stored links.
 - The right panel is why the 0.9 threshold is conservative: most company candidates below it are still the same entity.

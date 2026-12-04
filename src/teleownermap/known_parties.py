@@ -455,13 +455,25 @@ def run_score(report: Path = OUT, controls: Path = CONTROLS, path: Path = PARTIE
     return scores
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Label owners that trigger negative-control "
                                                  "alarms.")  # fmt: skip
     parser.add_argument("command", nargs="?", default="walk",
                         choices=["walk", "build", "check", "score"])  # fmt: skip
     parser.add_argument("--db", type=Path, default=DEFAULT_DB)
-    args = parser.parse_args()
+    parser.add_argument(
+        "--report",
+        type=Path,
+        default=OUT,
+        help=f"score: negative-control report to read (default: {OUT})",
+    )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=SCORES,
+        help=f"score: where to write the scores (default: {SCORES})",
+    )
+    args = parser.parse_args(argv)
     if args.command == "build":
         print(f"Added {build()} owners to {PARTIES}.")
         return
@@ -469,8 +481,9 @@ def main() -> None:
         check()
         return
     if args.command == "score":
-        run_score()
-        print(f"Wrote {SCORES}")
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        run_score(report=args.report, out=args.out)
+        print(f"Wrote {args.out}")
         return
     if not sys.stdin.isatty():
         print("(reading answers from piped input)")

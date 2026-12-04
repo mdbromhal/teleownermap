@@ -199,10 +199,12 @@ def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--db", type=Path, default=DEFAULT_DB)
     p.add_argument("--no-db", action="store_true", help="hand-built graphs only")
+    p.add_argument("--out", type=Path, default=OUT, help=f"report path (default: {OUT})")
     args = p.parse_args(argv)
     con = None if args.no_db else duckdb.connect(str(args.db), read_only=True)
-    OUT.write_text(report(con))
-    print(f"Wrote {OUT}")
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(report(con))
+    print(f"Wrote {args.out}")
 
 
 if __name__ == "__main__":

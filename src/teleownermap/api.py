@@ -6,6 +6,7 @@
     hits = api.find_entity(con, "0024288620")   # an FRN, LEI or RMD number works too
     people = api.find_person(con, "muleta")
     print(api.describe(con, hits[0].entity_ids[0]))
+    print(api.ownership(con, hits[0].entity_ids[0], "2026-10-25"))  # all three views
 
 Choices (docs/decisions.md, 2026-11-30):
 - Search covers every entity, each labeled with what it is (FRN holder, RMD provider,
@@ -25,6 +26,7 @@ Nothing here writes to the database.
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -445,8 +447,163 @@ def _candidates(con, entity_id: str) -> list[Candidate]:
     return cands
 
 
+# --- Ownership --------------------------------------------------------------------------------
+
+VIEW_LABELS = {
+    "documented": "Documented: links the filings state, plus matches the user confirmed",
+    "unverified": f"Adds rank-1 matches at score >= 0.9 ({UNVERIFIED_LABEL})",
+    "named_upstream": "Adds parties Form 602 names upstream (modeled: 0 up to the stated share)",
+}
+
+
+@dataclass
+class Owner:
+    """One place ownership can end: a named party, a company's public shareholders, or the
+    unaccounted part of a company's ownership. `share` is the (lower, upper) probability."""
+
+    entity_id: str
+    name: str
+    kind: str  # "named", "public" or "unknown"
+    share: tuple[float, float]
+
+
+@dataclass
+class Controller:
+    entity_id: str
+    name: str
+    hops: int
+    without_equity: bool
+    """Controls the chain without holding equity in it (shown as 0% equity)."""
+
+
+@dataclass
+class ViewResult:
+    """One view's result. Every metric is a (lower, upper) bound over reported share ranges."""
+
+    view: str
+    label: str
+    owners: list[Owner]
+    unknown_share: tuple[float, float]
+    public_share: tuple[float, float]
+    entropy_bits: tuple[float, float]
+    anonymity_set_size: tuple[int, int]
+    expected_hops: tuple[float, float]
+    controllers: list[Controller]
+    matches_used: list[str]
+    """Records pooled into a node by entity matching, with their label (confirmed/unverified)."""
+    links: int
+    exact: bool
+    """False if the bounds come from a sample of share combinations (too many to check all)."""
+    overallocated: list[str]
+    """Companies whose stated owners add up to more than 100%."""
+    raw: object = field(default=None, repr=False)
+    """The full `from_db.LicenseeResult` (graph, stakes, notes) this summary came from."""
+
+
+@dataclass
+class Ownership:
+    entity_id: str
+    name: str
+    snapshot: dt.date
+    views: dict[str, ViewResult]
+
+    def __str__(self) -> str:
+        out = [f"{self.name}", f"  id: {self.entity_id}  snapshot: {self.snapshot}"]
+        for v in self.views.values():
+            sampled = "" if v.exact else " (bounds from a sample of share combinations)"
+            out += [f"  [{v.view}] {v.label}",
+                    f"    links walked: {v.links}; unknown {_rng(v.unknown_share)}; public "
+                    f"{_rng(v.public_share)}; entropy {_rng(v.entropy_bits, '{:.2f}')} bits; "
+                    f"anonymity set {_rng(v.anonymity_set_size, '{}')}; expected hops "
+                    f"{_rng(v.expected_hops, '{:.2f}')}"
+                    + sampled]  # fmt: skip
+            for o in v.owners:
+                out.append(f"    {_rng(o.share):>13}  {o.name} [{o.entity_id}]")
+            for c in v.controllers:
+                extra = ", no equity in the chain" if c.without_equity else ""
+                hops = f"{c.hops} hop{'' if c.hops == 1 else 's'}"
+                out.append(f"    controls ({hops}{extra}): {c.name} [{c.entity_id}]")
+            out += [f"    match used: {m}" for m in v.matches_used]
+            out += [f"    owners add up to over 100%: {c}" for c in v.overallocated]
+        return "\n".join(out)
+
+
+def _rng(r: tuple, fmt: str = "{:.1%}") -> str:
+    lo, hi = (fmt.format(0 if abs(x) < 1e-9 else x) for x in r)  # no "-0.00"
+    return lo if lo == hi else f"{lo}–{hi}"
+
+
+def ownership(
+    con: duckdb.DuckDBPyConnection,
+    entity_id: str,
+    snapshot: dt.date | str,
+    *,
+    publicly_traded: tuple[str, ...] = (),
+) -> Ownership:
+    """Who owns and controls `entity_id` at `snapshot`, in all three views side by side
+    (documented, unverified, named_upstream), so unverified matches and modeled links never
+    silently change the answer. Wraps `metrics.from_db.analyze_entity`; the full result per
+    view is kept on `ViewResult.raw`. `publicly_traded` lists entity IDs to treat as
+    publicly traded (their unaccounted ownership is shown as public shareholders)."""
+    from teleownermap.metrics.from_db import analyze_entity
+    from teleownermap.metrics.ownership import is_public, is_unknown
+
+    if isinstance(snapshot, str):
+        snapshot = dt.date.fromisoformat(snapshot)
+    if not con.execute("SELECT 1 FROM entities WHERE entity_id = ?", [entity_id]).fetchone():
+        raise KeyError(f"no entity {entity_id!r}")
+    res = analyze_entity(con, entity_id, snapshot, publicly_traded=tuple(publicly_traded))
+    names: dict[str, str] = {}
+
+    def name(eid: str) -> str:
+        if eid not in names:
+            names[eid] = _display_name(con, eid)
+        return names[eid]
+
+    views = {}
+    for view, r in res.items():
+        own = r.ownership
+        owners = []
+        for node, share in own.probabilities.items():
+            if is_unknown(node) or is_public(node):
+                company = node.split(":", 1)[1]
+                kind = "unknown" if is_unknown(node) else "public"
+                label = "Unknown owners of" if kind == "unknown" else "Public shareholders of"
+                owners.append(Owner(node, f"{label} {name(company)}", kind, share))
+            else:
+                owners.append(Owner(node, name(node), "named", share))
+        owners.sort(key=lambda o: (-o.share[1], -o.share[0], o.name))
+        controllers = [
+            Controller(c, name(c), hops, c in r.control_without_equity)
+            for c, hops in sorted(r.control.items(), key=lambda kv: (kv[1], kv[0]))
+        ]
+        matches = [
+            f"{name(a.record)} [{a.record}] treated as {name(a.node)} "
+            f"({'confirmed match' if a.confirmed else UNVERIFIED_LABEL}, {a.match_id}, "
+            f"score {a.score:.3f})"
+            for a in r.graph.aliases
+        ]
+        views[view] = ViewResult(
+            view=view,
+            label=VIEW_LABELS[view],
+            owners=owners,
+            unknown_share=own.unknown_share,
+            public_share=own.public_share,
+            entropy_bits=own.entropy_bits,
+            anonymity_set_size=own.anonymity_set_size,
+            expected_hops=own.expected_hops,
+            controllers=controllers,
+            matches_used=matches,
+            links=len(r.graph.stakes),
+            exact=own.exact,
+            overallocated=[name(c) for c in own.overallocated],
+            raw=r,
+        )
+    return Ownership(entity_id, name(entity_id), snapshot, views)
+
+
 def main(argv: list[str] | None = None) -> None:
-    """Command line: python -m teleownermap.api find|person|describe QUERY."""
+    """Command line: python -m teleownermap.api find|person|describe|ownership ..."""
     import argparse
 
     ap = argparse.ArgumentParser(
@@ -463,12 +620,18 @@ def main(argv: list[str] | None = None) -> None:
     p = sub.add_parser("describe", help="everything the data says about one entity ID")
     p.add_argument("entity_id")
     p.add_argument("--max-roles", type=int, default=50)
+    p = sub.add_parser("ownership", help="who owns and controls one entity ID, all three views")
+    p.add_argument("entity_id")
+    p.add_argument("snapshot", help="date, YYYY-MM-DD")
     args = ap.parse_args(argv)
 
     con = open_db(args.db)
-    if args.cmd == "describe":
+    if args.cmd in ("describe", "ownership"):
         try:
-            print(describe(con, args.entity_id, max_roles=args.max_roles))
+            if args.cmd == "describe":
+                print(describe(con, args.entity_id, max_roles=args.max_roles))
+            else:
+                print(ownership(con, args.entity_id, args.snapshot))
         except KeyError as e:
             raise SystemExit(e.args[0]) from None
         return

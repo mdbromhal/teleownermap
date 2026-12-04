@@ -1,5 +1,4 @@
 # Teleownermap: Mapping Telecom Providers to the Companies That Own Them
-test
 
 ## Usage
 
@@ -25,6 +24,12 @@ for hit in api.find_person(con, "john muleta"):
 # Everything the data says about one entity: names, IDs, licenses held, ownership and
 # control statements with their source records, and "possibly same" match candidates
 print(api.describe(con, "frn:0023917453"))
+
+# Who owns and controls it on a date, in all three views side by side: documented,
+# + unverified matches, + Form 602 named upstream parties (modeled, 0 up to stated share)
+own = api.ownership(con, "frn:0023917453", "2026-10-25")
+print(own)
+own.views["documented"].owners  # each with a (lower, upper) probability range
 ```
 
 The same searches work from the terminal:
@@ -34,6 +39,7 @@ python -m teleownermap.api find northstar wireless
 python -m teleownermap.api find 0023917453
 python -m teleownermap.api person john muleta
 python -m teleownermap.api describe frn:0023917453
+python -m teleownermap.api ownership frn:0023917453 2026-10-25
 ```
 
 How search works:

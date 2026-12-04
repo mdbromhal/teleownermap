@@ -170,3 +170,25 @@ def test_command_line(tmp_path, capsys):
     assert "licenses held: 1" in capsys.readouterr().out
     with pytest.raises(SystemExit):
         api.main(["--db", str(db), "describe", "frn:nope"])
+
+
+def test_ownership_names_owners_and_controllers_in_every_view(con):
+    own = api.ownership(con, "frn:0000000001", "2026-10-25")
+    assert own.name == "Northstar Wireless, L.L.C."
+    assert set(own.views) == {"documented", "unverified", "named_upstream"}
+    doc = own.views["documented"]
+    by_kind = {o.kind: o for o in doc.owners}
+    assert by_kind["named"].name == "Muleta, John" and by_kind["named"].share == (0.15, 0.15)
+    assert by_kind["unknown"].name == "Unknown owners of Northstar Wireless, L.L.C."
+    assert doc.unknown_share == (0.85, 0.85)
+    assert [c.name for c in doc.controllers] == ["Muleta, John"]
+    assert doc.raw is not None and doc.matches_used == []
+    # the rank-1 match at 0.95 is pooled only in the unverified view, and labeled so
+    assert any("unverified" in m for m in own.views["unverified"].matches_used)
+    text = str(own)
+    assert "[documented]" in text and "15.0%" in text and "SECRETHASH" not in text
+
+
+def test_ownership_unknown_entity(con):
+    with pytest.raises(KeyError):
+        api.ownership(con, "frn:9999999999", "2026-10-25")

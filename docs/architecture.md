@@ -1,6 +1,6 @@
 # Architecture and Software Engineering
 
-**Status as of 2026-11-30.** Each item is marked **[built]** (in the repo, tested) or **[planned]** (decided in `docs/decisions.md`, not yet written). Data model details are in `docs/data_model.md`; the work log is `docs/methodology.md`.
+**Status as of 2026-12-04.** Each item is marked **[built]** (in the repo, tested) or **[planned]** (decided in `docs/decisions.md`, not yet written). Data model details are in `docs/data_model.md`; the work log is `docs/methodology.md`.
 
 ## Overview
 - `teleownermap` is an open-source Python package that traces public records to map the telecom space (FCC licensees, voice providers, numbering) to the company space (corporate families and owners): it walks ownership upward from each licensee or provider to the companies and people behind it.
@@ -14,7 +14,7 @@
 3. **Statements** **[built]**: entities, identifiers, attributes, licenses, transmitter sites, relationships and events, one row per source statement. Disagreeing sources produce multiple rows rather than overwriting each other. GLEIF is held in staging tables and promoted for companies connected to FCC entities.
 4. **Computed layer** **[partly built]**: entity matching with Splink ("possibly same" links, ranked, with per-comparison score breakdowns) **[built]**; "shares contact details" evidence (FRN entities sharing an address, phone or email hash) **[built]**; flags on FRNs whose records carry unrelated names **[built]**; timing percentiles for a match link against an auction or radio-service group **[built, command line only]**; inferred ownership links with evidence **[planned]**. All of it can be rebuilt from layers 1–3.
 5. **Metrics** **[built]**: absorbing Markov chain over equity and nominee links, plus a separate control-reachability analysis; on the database, run side by side as a "documented" view, an "including unverified top matches" view and a "with named upstream parties" view (Form 602 named indirect holders and holdings counted as modeled links of 0 up to their stated share).
-6. **Outputs** **[built: Markdown reports, library search API; planned: `ownership()` in the API, web UI]**: `results/*.md` reports; `src/teleownermap/api.py` (read-only): `find_entity` (name, FRN, LEI or RMD number), `find_person`, `describe` (names, IDs, state/country, licenses, statements with sources, "possibly same" candidates; never contact details or hashes); later a graph view.
+6. **Outputs** **[built]**: `results/*.md` reports, paper tables and figures; `src/teleownermap/api.py` (read-only): `find_entity` (name, FRN, LEI or RMD number), `find_person`, `describe` (names, IDs, state/country, licenses, statements with sources, "possibly same" candidates; never contact details or hashes), `ownership()`; a NANP phone-number lookup; a local web app with a Cytoscape.js graph view (`webapp/`).
 7. **User review** **[planned]**: append-only, locally encrypted log of the user's match confirmations and rejections, exportable as an audit trail. (The hand-labeled match sample is for evaluation, not this log.)
 
 ## Repository layout
@@ -89,8 +89,8 @@
 - Each case graph is a CSV with one row per source statement (owner, owned, link type, share range, legal status label, disclosed yes/no, dates, citation, note), so the user can check it in a spreadsheet.
 - The loader validates rows, loads them into DuckDB through the real schema (fingerprinting each CSV with SHA-256 as its `sources` row, so the schema is exercised end to end), filters to links valid on the case's snapshot date, and runs the metrics for two views: "disclosed" (companies' own filings) and "full" (plus links from court/FCC documents).
 - `python -m teleownermap.ground_truth` writes `results/dev_cases.md`.
-- Evaluation design **[planned]**: held-out case reconstruction (P1, P2, P10–P12 kept untouched until final evaluation), planted structures in a separate marked data copy, and negative controls.
-- Entity-matching evaluation **[in progress]**: a 206-pair seeded sample (11 run/score strata plus development-case pairs) labeled by the user with scores hidden; first round done (151 same, 5 different, 50 unsure), second round over the unsure pairs under way; `python -m teleownermap.matching evaluate` turns the labels into precision estimates. Labels are never used to train or tune the model.
+- Evaluation design **[built]**: held-out case reconstruction (P1, P2, P10–P12; `results/case_study.md`), planted structures in a separate marked data copy (`results/planted.md`), and negative controls (`results/negative_controls.md`, `results/negative_control_scores.md`).
+- Entity-matching evaluation **[built]**: a 206-pair seeded sample (11 run/score strata plus development-case pairs) labeled by the user with scores hidden (`results/match_eval.md`; on merge variant B re-placed by B's scores, `results/merged_b/match_eval.md`); NANP and RMD staging links: 30 + 30 more labels (`ground_truth/staging_match_labels.csv`); `python -m teleownermap.matching evaluate` turns the labels into precision estimates. Labels are never used to train or tune the model.
 
 ## Packages
 - **Runtime dependencies** (declared in `pyproject.toml`):

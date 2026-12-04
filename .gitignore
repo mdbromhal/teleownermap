@@ -13,3 +13,11 @@ __pycache__/
 p3-p4-files/
 secrets/
 docker-results/
+.env
+build/
+dist/
+*.egg-info/
+# Not shared (user decision 2026-12-04)
+Mapping_Telecom_Ownership_Using_Tor_Anonymity_Analysis_Techniques.pdf
+docs/coordination.md
+docs/advisor_meeting_2026-11-23.md

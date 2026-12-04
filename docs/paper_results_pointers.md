@@ -42,7 +42,7 @@ The paper leads with merge variant B (decided 2026-12-04): §1 and §2 give B's 
 - Precision at ≥ 0.9 the same in all three (100% / 97% / 84%); B's is indicative (§2).
 - Negative-control scores identical in all three; B changes only unverified-view details (`results/merged_b/negative_controls.md`).
 - Case study: identical apart from B's unverified view of King Street walking 9 links instead of 7, same outcome (`results/merged_b/case_study.md`).
-- B's NANP name run gives the same links as the staging run: 9,870 links, 1,171 rank-1 ≥ 0.9 (`docs/coordination.md` Handoffs).
+- B's NANP name run gives the same links as the staging run: 9,870 links, 1,171 rank-1 ≥ 0.9 (`docs/methodology.md`, variant B).
 - B merges one company with its parent (Shenandoah Cable Television ↔ Shenandoah Telecommunications Company, score 0.991, shared DBA name and address), closing an ownership loop in the unverified view of Control 11; reported, metrics blank for that view (`results/merged_b/negative_controls.md`).
 
 ## 3. Development cases P3–P9 (`tab:dev`, `results/dev_cases.md`, fig. `dev_cases`)

@@ -1,6 +1,6 @@
 """Precision of the staging-file name links (NANP and RMD) from the user's hand labels.
 
-Reads `ground_truth/staging_match_labels.csv` (format posted by U1 in docs/coordination.md)
+Reads `ground_truth/staging_match_labels.csv` (columns in `COLUMNS`)
 and prints, per sample, precision = same / (same + different) with a Wilson 95% interval,
 "unsure" left out as in results/match_eval.md, plus a worst case counting "unsure" as
 different (decision 2026-12-04). Each sample is a simple random sample, so no weighting.

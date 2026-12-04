@@ -8,7 +8,7 @@ so subsidiaries, former names and known major shareholders look like outsiders. 
   named-upstream view, gets more than 10% of some FRN and whose name doesn't contain the
   control's parent name. New ones are added to ground_truth/negative_control_known_parties.csv;
   existing answers are kept.
-- `walk` (default): shows each unlabeled owner with everything needed to answer one question,
+- `walk`: shows each unlabeled owner with everything needed to answer one question,
   and saves the answer right away. (Paused 2026-11-30: labels are now drafted under the
   user's six rules in docs/decisions.md and checked with `check`.)
 - `check`: shows each drafted, unchecked label with its rule, cited source and quote, and
@@ -458,8 +458,7 @@ def run_score(report: Path = OUT, controls: Path = CONTROLS, path: Path = PARTIE
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Label owners that trigger negative-control "
                                                  "alarms.")  # fmt: skip
-    parser.add_argument("command", nargs="?", default="walk",
-                        choices=["walk", "build", "check", "score"])  # fmt: skip
+    parser.add_argument("command", choices=["walk", "build", "check", "score"])
     parser.add_argument("--db", type=Path, default=DEFAULT_DB)
     parser.add_argument(
         "--report",

@@ -114,7 +114,7 @@ def ingest_rmd(db: Path, path: Path, label: str | None) -> None:
     con.close()
 
 
-# Until the main database is writable again (after 2026-12-07), NANP loads into its own file.
+# NANP loads into its own staging database; `merge_staging` copies it into a database copy.
 NANP_STAGING_DB = DEFAULT_DATA_DIR / "nanp_staging.duckdb"
 NANP_FILE = "CoCodeAssignment_Utilized_AllStates_Public.txt"
 
@@ -149,8 +149,7 @@ def main() -> None:
     parser.add_argument(
         "--db",
         type=Path,
-        help="default: data/teleownermap.duckdb "
-        "(nanp: data/nanp_staging.duckdb until the main database is writable)",
+        help="default: data/teleownermap.duckdb (nanp: data/nanp_staging.duckdb)",
     )
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
     parser.add_argument("--low-memory", action="store_true", help="for 4 GB machines; slower")

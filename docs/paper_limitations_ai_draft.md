@@ -88,4 +88,5 @@ Bullet notes to write from (2026-12-03). Numbers from `results/paper_tables.md`.
 - Software: most of the code, tests and documentation were written with AI assistance. The author decided every modeling choice that can change a result; each is logged with its reason (`docs/decisions.md`, `ASSUMPTIONS.md`).
 - The tool itself uses no generative AI. Its only learned part is Splink; exhibit text is extracted without AI.
 - Labeling: the author made all 206 match labels alone, with scores hidden. For the alarms, the author set six rules, AI drafted each label with a cited source + quote, and the author checked every one against its citation.
+- Labeling (2026-12-04): the author also labeled 60 NANP and RMD links alone (30 + 30), with scores hidden (`ground_truth/staging_match_labels.csv`); AI built the samples and the labeling tool.
 - Paper: AI made figures, proofread, and produced bullet notes; the author wrote the text.

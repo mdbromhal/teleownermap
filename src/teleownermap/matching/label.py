@@ -24,7 +24,8 @@ import duckdb
 from teleownermap.matching.prepare import NAME_CONFLICT_FLAG
 from teleownermap.matching.run import UNVERIFIED_THRESHOLD
 
-LABELS_PATH = Path("ground_truth/match_labels.csv")
+ROOT = Path(__file__).resolve().parents[3]
+LABELS_PATH = ROOT / "ground_truth" / "match_labels.csv"
 FIELDS = ["entity_a", "entity_b", "run", "stratum", "label", "note", "labeled_at"]
 ANSWERS = {"s": "same", "d": "different", "u": "unsure"}
 SEED = 774
@@ -428,7 +429,7 @@ def label_cli(con: duckdb.DuckDBPyConnection, path: Path = LABELS_PATH, ask=inpu
             print(f"\nSaved. {session.done} of {len(session.rows)} labeled. Run {again}.")
             return
         if key == "h":
-            print(INTRO)
+            print(intro)
         elif key == "b":
             session.back()
         elif key == "n":
@@ -509,6 +510,14 @@ def restratify(con: duckdb.DuckDBPyConnection, labels: list[dict]) -> tuple[list
     return kept, counts
 
 
+def _shown(path: Path) -> str:
+    """`path` relative to the repository when it is inside it (reports never show /home/…)."""
+    try:
+        return str(path.resolve().relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
 def evaluate(con: duckdb.DuckDBPyConnection, path: Path = LABELS_PATH,
              rescore: bool = False) -> str:  # fmt: skip
     """`rescore`: place the labeled pairs by their score in `con` (see `restratify`)."""
@@ -526,7 +535,7 @@ def evaluate(con: duckdb.DuckDBPyConnection, path: Path = LABELS_PATH,
     above = [f"rank1 {lo}-{hi}" for lo, hi in BANDS if lo >= UNVERIFIED_THRESHOLD]
     below = [f"rank1 {lo}-{hi}" for lo, hi in BANDS if lo < UNVERIFIED_THRESHOLD] + ["rank2-5"]
     out = ["# Match accuracy", "",
-           f"Hand-labeled sample in `{path}`; {sum(bool(r['label']) for r in drawn)} of "
+           f"Hand-labeled sample in `{_shown(path)}`; {sum(bool(r['label']) for r in drawn)} of "
            f"{len(drawn)} pairs labeled ({sum(r['label'] == 'unsure' for r in drawn)} unsure, "
            "excluded). Estimates weight each stratum by its share of all stored links; "
            "intervals are 95% Wilson intervals on the effective sample size. Pairs no "

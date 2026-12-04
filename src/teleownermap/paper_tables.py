@@ -591,6 +591,7 @@ def build(db: Path | None = DEFAULT_DB, results: Path = RESULTS) -> list[Table]:
     ]  # fmt: skip
     if con is not None:
         tables.append(held_out_tool(con))
+        con.close()
     from teleownermap.merged_compare import merge_facts
 
     facts = merge_facts(RESULTS)
@@ -615,7 +616,7 @@ def main(argv: list[str] | None = None) -> None:
     missing = fallbacks(args.results)
     note = (f"Not in `{src}`, read from `results/`: " + ", ".join(f"`{n}`" for n in missing)
             if missing else "")  # fmt: skip
-    if args.results.resolve() != RESULTS.resolve() or args.db != DEFAULT_DB:
+    if args.results.resolve() != RESULTS.resolve() or args.db.resolve() != DEFAULT_DB.resolve():
         note = f"Database: `{_rel(args.db)}`. " + note
     out_md, out_tex = args.out / OUT_MD.name, args.out / OUT_TEX.name
     args.out.mkdir(parents=True, exist_ok=True)

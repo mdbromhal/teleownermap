@@ -27,7 +27,8 @@ from teleownermap.exhibits import RULE, list_exhibits
 from teleownermap.ingest.download import DEFAULT_DATA_DIR
 from teleownermap.schema import connect
 
-CASES_MD = Path("ground_truth/cases.md")
+GROUND_TRUTH = Path(__file__).resolve().parents[2] / "ground_truth"
+CASES_MD = GROUND_TRUTH / "cases.md"
 PENDING = "[ ] user to verify"
 QUOTE = re.compile(r'"([^"]+)"')
 CONTEXT = 120  # characters of exhibit text shown on each side of a match
@@ -79,6 +80,8 @@ def find_quote(quote: str, pages: list[tuple[str, str]]) -> Match | None:
     """First page where every '...'-separated part of the quote appears in order."""
     parts = [_norm(p)[0].strip() for p in re.split(r"\s*(?:\.\.\.|…)\s*", quote)]
     parts = [p for p in parts if p]
+    if not parts:  # a quote of only "..." matches nothing
+        return None
     for locator, text in pages:
         flat, pos = _norm(text)
         at, first = 0, None
@@ -194,13 +197,13 @@ def run(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Verify answer-key quotes against exhibits.")
-    parser.add_argument("csv", type=Path, nargs="?", default=Path("ground_truth/quote_checks.csv"))
+    parser.add_argument("csv", type=Path, nargs="?", default=GROUND_TRUTH / "quote_checks.csv")
     parser.add_argument("--cases", type=Path, default=CASES_MD)
     parser.add_argument("--db", type=Path, default=DEFAULT_DATA_DIR / "teleownermap.duckdb")
     args = parser.parse_args()
     with args.csv.open(newline="") as f:
         checks = [r for r in csv.DictReader(f) if (r.get("case") or "").strip()]
-    run(connect(args.db), checks, args.cases, bold=sys.stdout.isatty())
+    run(connect(args.db, read_only=True), checks, args.cases, bold=sys.stdout.isatty())
 
 
 if __name__ == "__main__":

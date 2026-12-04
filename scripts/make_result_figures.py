@@ -1,4 +1,5 @@
-"""Paper figures for the results: dev cases, planted structures, match accuracy, RMD coverage.
+"""Paper figures for the results: dev cases, negative controls, RMD coverage, planted
+structures, match accuracy, the merge comparison and the NANP/RMD name links.
 
 Run `python scripts/make_result_figures.py` (needs the `figures` extra) to write PDF, PNG and
 SVG files to results/figures/.
@@ -12,6 +13,8 @@ of drawing a partial figure.
   hatched), plus any controller the full view finds that the disclosed view does not.
   Disclosed and full give the same equity numbers for every case (decisions.md 2026-12-03);
   the script checks that and fails if it ever stops being true.
+- negative_controls: per view, FRNs with no alarm, only correct alarms, false and correct, or
+  only false alarms, and why each alarming owner alarmed (the reviewed labels).
 - rmd_coverage: how many Robocall Mitigation Database providers we can see owners for,
   domestic and foreign stacked.
 - planted: plants found per pattern and view, against the expected count.
@@ -45,6 +48,7 @@ plt.rcParams.update(
         "font.family": "DejaVu Sans",
         "font.size": 7,
         "pdf.fonttype": 42,  # embed TrueType so the PDF text stays selectable
+        "svg.hashsalt": "teleownermap",  # stable SVG ids, so reruns don't change the files
         "ps.fonttype": 42,
         "axes.edgecolor": "#999999",
         "axes.linewidth": 0.6,
@@ -104,7 +108,9 @@ def tables(text: str) -> list[list[str]]:
 def save(fig, name: str) -> None:
     # pdf for the paper, png for slides, svg for the web
     for ext in ("pdf", "png", "svg"):
-        fig.savefig(OUT_DIR / f"{name}.{ext}", dpi=300, facecolor=SURFACE)
+        # No creation date, so a rerun with the same numbers gives the same file.
+        meta = {"pdf": {"CreationDate": None}, "svg": {"Date": None}}.get(ext, {})
+        fig.savefig(OUT_DIR / f"{name}.{ext}", dpi=300, facecolor=SURFACE, metadata=meta)
     plt.close(fig)
     print(f"wrote {OUT_DIR / name}.pdf/.png/.svg")
 
@@ -702,6 +708,9 @@ FIGURES = {
 
 
 def main() -> None:
+    import argparse
+
+    argparse.ArgumentParser(description=__doc__.splitlines()[0]).parse_args()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     for name, make in FIGURES.items():
         save(make(), name)

@@ -16,7 +16,8 @@ Variant A = copy + `load_nanp` + `load_links` (no retraining). Variant B (full r
 reuse `load_nanp` before rerunning matching.
 
     python -m teleownermap.merge_staging --db data/teleownermap.merged_a.duckdb [--nanp]
-                                         [--links]
+                                         [--links [--no-rmd]] [--nanp-staging PATH]
+                                         [--rmd-staging PATH]
 """
 
 from __future__ import annotations
@@ -29,7 +30,7 @@ import duckdb
 from teleownermap.ingest import gleif
 from teleownermap.ingest.download import DEFAULT_DATA_DIR
 from teleownermap.matching.prepare import latest_gleif_sources
-from teleownermap.schema import NANP_DDL, connect
+from teleownermap.schema import NANP_DDL, connect, sql_path
 
 MAIN_DB = DEFAULT_DATA_DIR / "teleownermap.duckdb"
 NANP_STAGING = DEFAULT_DATA_DIR / "nanp_staging.duckdb"
@@ -47,7 +48,7 @@ def _guard(db: Path, main: Path = MAIN_DB) -> None:
 def load_nanp(con: duckdb.DuckDBPyConnection, staging: Path = NANP_STAGING) -> dict[str, int]:
     """Copy the NANP import into `con`; replaces an earlier copy of the same source."""
     con.execute(NANP_DDL)
-    con.execute(f"ATTACH '{staging}' AS n (READ_ONLY)")
+    con.execute(f"ATTACH {sql_path(staging)} AS n (READ_ONLY)")
     try:
         (source,) = con.execute("SELECT source_id FROM n.sources").fetchone()
         if con.execute("SELECT count(*) FROM sources WHERE source_id = ?", [source]).fetchone()[0]:
@@ -86,7 +87,7 @@ def load_links(con: duckdb.DuckDBPyConnection, nanp: Path | None = NANP_STAGING,
     staged = [(p, a, t) for p, a, t in ((nanp, "n", "nanp"), (rmd, "r", "rmd")) if p]
     leis: set[str] = set()
     for path, alias, t in staged:
-        con.execute(f"ATTACH '{path}' AS {alias} (READ_ONLY)")
+        con.execute(f"ATTACH {sql_path(path)} AS {alias} (READ_ONLY)")
         leis |= {b[4:] for (b,) in con.execute(
             f"SELECT DISTINCT entity_b FROM {alias}.{t}_match_links WHERE entity_b LIKE 'lei:%' "
             "AND entity_b NOT IN (SELECT entity_id FROM entities)").fetchall()}  # fmt: skip
@@ -97,7 +98,7 @@ def load_links(con: duckdb.DuckDBPyConnection, nanp: Path | None = NANP_STAGING,
         raise SystemExit("GLEIF candidates need the staged GLEIF snapshot")
     counts = {"gleif_promoted": len(gleif.promote(con, sorted(leis), sources)) if leis else 0}
     for path, alias, t in staged:
-        con.execute(f"ATTACH '{path}' AS {alias} (READ_ONLY)")
+        con.execute(f"ATTACH {sql_path(path)} AS {alias} (READ_ONLY)")
         try:
             counts[f"{t}_links"] = _add_links(con, alias, f"{t}_match_links",
                                               f"{t}_match_evidence")  # fmt: skip
@@ -113,13 +114,21 @@ def main() -> None:
     p.add_argument("--links", action="store_true", help="load the NANP and RMD links")
     p.add_argument("--nanp-staging", type=Path, default=NANP_STAGING)
     p.add_argument("--rmd-staging", type=Path, default=RMD_STAGING)
+    p.add_argument(
+        "--no-rmd",
+        action="store_true",
+        help="with --links: NANP links only (variant B gets RMD links from its rerun)",
+    )
     args = p.parse_args()
+    if not (args.nanp or args.links):
+        p.error("nothing to do: pass --nanp, --links or both")
     _guard(args.db)
     con = connect(args.db)
     if args.nanp:
         print("nanp:", load_nanp(con, args.nanp_staging))
     if args.links:
-        print("links:", load_links(con, args.nanp_staging, args.rmd_staging))
+        rmd = None if args.no_rmd else args.rmd_staging
+        print("links:", load_links(con, args.nanp_staging, rmd))
     con.close()
 
 

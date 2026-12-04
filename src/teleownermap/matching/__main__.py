@@ -28,9 +28,10 @@ from teleownermap.matching.names import normalize_company, normalize_person
 from teleownermap.matching.prepare import build_inputs, latest_gleif_sources
 from teleownermap.matching.run import run_all
 from teleownermap.metrics.from_db import group_by_license, match_timing
+from teleownermap.metrics.timing import SMALL_GROUP
 from teleownermap.schema import connect
 
-RESULTS = Path("results")
+RESULTS = Path(__file__).resolve().parents[3] / "results"
 
 
 def dev_case_entities(con) -> list[str]:
@@ -106,7 +107,10 @@ def main() -> None:
         if not args.match_id or not (args.auction or args.service):
             raise SystemExit("timing needs MATCH_ID and --auction or --service")
         group = group_by_license(con, auction=args.auction, service=args.service)
-        res = match_timing(con, args.match_id, group, args.types)
+        try:
+            res = match_timing(con, args.match_id, group, args.types)
+        except KeyError as err:
+            raise SystemExit(f"Unknown match id: {args.match_id}") from err
         if res is None:
             print("No events to compare for this pair in this group.")
         else:
@@ -116,7 +120,10 @@ def main() -> None:
                 f"{res.comparisons} pairs{', sampled' if res.sampled else ''})."
             )
             if res.small_group:
-                print("Small group: fewer than 30 entities, so this percentile is unreliable.")
+                print(
+                    f"Small group: fewer than {SMALL_GROUP} entities, so this percentile "
+                    "is unreliable."
+                )
             print(res.caveat)
             print("Timing is shown as evidence only; it never changes match scores or metrics.")
     else:

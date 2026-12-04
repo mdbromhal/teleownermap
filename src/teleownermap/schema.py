@@ -331,20 +331,29 @@ LOW_MEMORY_LIMIT = "500MB"
 THREADS = 4
 
 
+def sql_path(path: str | Path) -> str:
+    """A file path as a quoted SQL string literal (for ATTACH, which takes no parameters)."""
+    return "'" + str(path).replace("'", "''") + "'"
+
+
 def connect(
-    path: str | Path = ":memory:", *, low_memory: bool = False
+    path: str | Path = ":memory:", *, low_memory: bool = False, read_only: bool = False
 ) -> duckdb.DuckDBPyConnection:
-    """Open a database, cap its memory and threads, and create any missing tables."""
-    con = duckdb.connect(str(path))
+    """Open a database, cap its memory and threads, and create any missing tables.
+    `read_only` opens an existing file without creating anything (no write lock)."""
+    if read_only and not Path(path).exists():
+        raise SystemExit(f"No database at {path}.")
+    con = duckdb.connect(str(path), read_only=read_only)
     con.execute(f"SET memory_limit = '{LOW_MEMORY_LIMIT if low_memory else MEMORY_LIMIT}'")
     con.execute(f"SET threads = {THREADS}")
-    con.execute(DDL)
+    if not read_only:
+        con.execute(DDL)
     return con
 
 
-# NANP number blocks (docs/data_model.md). Kept out of DDL until the NANP import is loaded
-# into the main database (after 2026-12-07): `connect()` runs DDL on every open, and the
-# main database is read-only for the parallel sessions until then. The NANP loader runs it.
+# NANP number blocks (docs/data_model.md). Kept out of DDL because NANP is imported into a
+# separate staging database (`connect_nanp`), and `connect()` runs DDL on every open of the
+# main database. The NANP loader and `merge_staging` run it.
 NANP_DDL = """
 -- One row per central office code (NPA-NXX, 10,000 numbers) in a NANPA snapshot. The OCN
 -- names the code holder; thousands-blocks of pooled codes and ported numbers may sit with

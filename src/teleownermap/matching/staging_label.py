@@ -38,7 +38,7 @@ from teleownermap.matching.label import (
 )
 from teleownermap.matching.nanp import MAIN_DB, STAGING_DB
 
-LABELS_PATH = Path("ground_truth/staging_match_labels.csv")
+LABELS_PATH = Path(__file__).resolve().parents[3] / "ground_truth" / "staging_match_labels.csv"
 FIELDS = ["sample", "pair_id", "left_id", "right_id", "right_source", "score", "exact_name",
           "label", "note", "labeled_at"]  # fmt: skip
 SEED = 1204
@@ -337,8 +337,8 @@ def label(path: Path = LABELS_PATH, staging_path: Path = STAGING_DB, main_path: 
         label_cli(main, path, ask=ask, review=review, render=make_render(staging, main),
                   intro=INTRO, session=StagingSession(path, review=review),
                   again_cmd=f"{COMMAND} label",
-                  next_hint=f"Next: tell the Claude sessions labeling is done (or {COMMAND} "
-                            "label --review for another round)")  # fmt: skip
+                  next_hint="Next: python -m teleownermap.matching.staging_eval (or "
+                            f"{COMMAND} label --review for another round)")  # fmt: skip
     finally:
         staging.close()
         main.close()

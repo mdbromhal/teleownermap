@@ -4,8 +4,9 @@ Reads ground_truth/negative_control_frns.csv, shows each row still marked `check
 with a specific question first, then the rest grouped by reason) with its control's
 expected parent, the FRN's licensee names and license counts, and the parties named in the
 FRN's newest Form 602 filing. The user types y (include as a negative control), n (exclude;
-asked why), s (skip) or q (quit). The answer is saved right away: draft_include becomes
-yes/no, `verified` gets the date, and an n's reason goes into user_notes.
+asked why), m (move to another control), s (skip) or q (quit). The answer is saved right
+away: draft_include becomes yes/no, `verified` gets the date, and an n's reason goes into
+user_notes.
 
     python -m teleownermap.frn_check
 """
@@ -190,7 +191,7 @@ def run(
           flush=True)  # fmt: skip
     info = newest_form602_parties(con, [r["frn"] for r in todo if r["frn"]])
     info[""] = (None, [])
-    if con is not None:
+    if con is not None:  # tests pass None
         con.close()
     specific = sum(r["draft_reason"] != NO_ACTIVE for r in todo)
     if status == "check":

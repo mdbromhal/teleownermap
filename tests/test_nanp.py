@@ -137,8 +137,8 @@ def test_reload_replaces(path):
 
 
 def test_main_ddl_has_no_nanp_tables():
-    """Other sessions open the main database with connect(); it must not create NANP tables
-    there before the NANP import is merged (docs/coordination.md)."""
+    """connect() runs on every open of the main database; it must not create NANP tables,
+    which live in the separate staging database."""
     con = connect(":memory:")
     tables = {t for (t,) in con.execute("SELECT table_name FROM duckdb_tables()").fetchall()}
     assert "number_blocks" not in tables

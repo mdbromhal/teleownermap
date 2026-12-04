@@ -356,6 +356,12 @@ def report(graphs_dir: Path = DEFAULT_DIR, cases: list[str] | None = None,
 
 
 if __name__ == "__main__":
+    import argparse
+
+    argparse.ArgumentParser(
+        description="Recompute the development cases from ground_truth/graphs/ and write "
+        "results/dev_cases.md."
+    ).parse_args()
     target = Path(__file__).resolve().parents[2] / "results" / "dev_cases.md"
     target.parent.mkdir(exist_ok=True)
     target.write_text(report())

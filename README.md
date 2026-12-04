@@ -1,5 +1,7 @@
 # Teleownermap: Mapping Telecom Providers to the Companies That Own Them
 
+Teleownermap traces who owns U.S. telecom providers from public records (FCC license and ownership filings, the FCC Robocall Mitigation Database, GLEIF and NANPA numbering data). It links records that may be the same company with their evidence (never merging them), walks ownership chains, and reports how much of each provider's ownership the records leave unknown. Licensed under the GNU AGPL v3 (see [`LICENSE`](LICENSE)).
+
 ## Quick start
 
 Needs Python 3.11+, curl, 8 GB of RAM (4 GB with `--low-memory`) and about 20 GB of disk. [`SETUP.md`](SETUP.md) walks through every step for non-technical users, including Windows.
@@ -13,7 +15,7 @@ pip install -e .
 python -m teleownermap.ingest fcc
 python -m teleownermap.ingest gleif
 python -m teleownermap.ingest rmd
-python -m teleownermap.ingest nanp            # into data/nanp_staging.duckdb for now
+python -m teleownermap.ingest nanp            # into its own file, data/nanp_staging.duckdb
 
 # Find "possibly same" records across sources (suggestions, never merges)
 python -m teleownermap.matching run

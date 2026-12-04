@@ -19,7 +19,7 @@ RMD welcome page; it is loaded as one dated snapshot (docs/decisions.md):
 - Parents and affiliates appear only on each filing's web page, not in the export, so
   they aren't loaded.
 
-    python -m teleownermap.ingest rmd [path to the CSV] [--label 2026-11-23]
+    python -m teleownermap.ingest rmd [--path CSV] [--label 2026-11-23]
 """
 
 from __future__ import annotations

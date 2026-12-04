@@ -1,8 +1,9 @@
 """FCC ULS license (`l_*.zip`) and application (`a_*.zip`) files into the statement tables.
 Modeling choices are in docs/decisions.md.
 
-Record types loaded: HD header, EN entity, AD application detail, MK market, LO location,
-HS license history. Rows of one license or application share `unique_system_identifier`.
+Record types loaded: HD header, EN entity, AD application detail, TA transfer/assignment
+dates, MK market, LO location, HS license history. Rows of one license or application
+share `unique_system_identifier`.
 
 - License files give licenses, their licensees and contacts, transmitter sites and history.
 - Application files give dated applications: who applied, and for transfers of control (TC)

@@ -1,8 +1,8 @@
 """Match NANP OCN companies to FCC/RMD (FRN) and GLEIF entities, and write the coverage report.
 
-A NANP-only Splink run (docs/decisions.md, 2026-12-03): the main database is read only
-(attached read-only), and everything this writes goes to the NANP staging file, so no
-number the paper already reports moves. The full matching rerun waits until after Dec 7.
+A NANP-only Splink run (docs/decisions.md, 2026-12-03): the main database is attached
+read-only, and everything this writes goes to the NANP staging file. `--main` can point at
+a merge-variant copy instead (variant B reruns it there).
 
 - Names on both sides go through matching's own cleaning (`normalize_company`), then a
   small published abbreviation table (ABBREVIATIONS) that applies only inside this run.
@@ -16,7 +16,7 @@ number the paper already reports moves. The full matching rerun waits until afte
 
     python -m teleownermap.matching.nanp run [--staging data/nanp_staging.duckdb]
                                              [--main data/teleownermap.duckdb]
-                                             [--model-dir DIR]
+                                             [--model-dir DIR] [--min-weight W]
     python -m teleownermap.matching.nanp report [--out results/nanp_coverage.md]
     python -m teleownermap.matching.nanp lookup 919-555-0142 [more numbers...]
 """
@@ -56,11 +56,11 @@ from teleownermap.matching.run import (
     drop_splink_tables,
     model_version,
 )
-from teleownermap.schema import connect_nanp
+from teleownermap.schema import connect_nanp, sql_path
 
 STAGING_DB = DEFAULT_DATA_DIR / "nanp_staging.duckdb"
 MAIN_DB = DEFAULT_DATA_DIR / "teleownermap.duckdb"
-REPORT = Path("results/nanp_coverage.md")
+REPORT = Path(__file__).resolve().parents[3] / "results" / "nanp_coverage.md"
 NAME_BATCH = 200_000
 
 # Abbreviations in NANPA names (cut off at 50 characters), expanded on both sides of this
@@ -283,7 +283,7 @@ def run(staging: Path = STAGING_DB, main: Path = MAIN_DB, model_dir: Path | None
     other runs drop pairs below match weight 0, which here would drop exact-name links
     where one side has no legal form; docs/decisions.md). `min_weight` restores a cut."""
     con = connect_nanp(staging)
-    con.execute(f"ATTACH '{main}' AS m (READ_ONLY)")
+    con.execute(f"ATTACH {sql_path(main)} AS m (READ_ONLY)")
     start = time.monotonic()
     counts = build_inputs(con)
     print(f"inputs: {counts} ({time.monotonic() - start:.0f} s)")

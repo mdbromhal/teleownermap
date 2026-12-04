@@ -4,7 +4,8 @@ Run `python scripts/make_figures.py` (needs the `figures` extra) to write PDF an
 to results/figures/.
 
 - schema: tables, primary keys and foreign keys are read from the live DuckDB schema
-  (src/teleownermap/schema.py), so the figure can't drift from the code. Only the layer
+  (src/teleownermap/schema.py, including the NANP table in the merge variants' databases),
+  so the figure can't drift from the code. Only the layer
   grouping and box positions are set here; a table missing from LAYOUT is an error.
 - architecture: the pipeline from docs/architecture.md, with each stage's built/planned
   status set by hand in STAGES. Update it as stages get built.
@@ -22,7 +23,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch  # noqa: E402
 
-from teleownermap.schema import connect  # noqa: E402
+from teleownermap.schema import NANP_DDL, connect  # noqa: E402
 
 OUT_DIR = Path(__file__).resolve().parents[1] / "results" / "figures"
 
@@ -57,6 +58,7 @@ BANDS = {
 
 # table -> (layer, center x, top y), inches.
 LAYOUT = {
+    "exhibit_skips": ("provenance", 0.775, 5.1),
     "exhibit_files": ("provenance", 0.775, 3.75),
     "gleif_entities": ("gleif", 0.775, 2.4),
     "gleif_relationships": ("gleif", 0.775, 1.65),
@@ -71,6 +73,7 @@ LAYOUT = {
     "license_sites": ("statements", 4.025, 1.97),
     "relationships": ("statements", 4.025, 1.08),
     "entities": ("statements", 5.75, 3.65),
+    "number_blocks": ("statements", 5.75, 6.15),
     "shared_contacts": ("computed", 7.525, 6.05),
     "frn_name_conflicts": ("computed", 7.525, 5.0),
     "match_evidence": ("computed", 7.525, 4.35),
@@ -86,6 +89,10 @@ MIN_HEIGHTS = {"records": 0.9, "sources": 0.6, "entities": 0.9}
 # Foreign keys between non-neighbouring boxes in one column, drawn bowing out to the right
 # around the box between them: (table, referenced table) -> curvature.
 BOWED_FKS = {("relationships", "licenses"): 0.3}
+# Foreign keys listed in the box but drawn without an arrow, because the arrow would cross
+# the whole statements column (number_blocks -> sources/records; every provenance FK is
+# the same "came from this record" link).
+UNDRAWN_FKS = {("number_blocks", "sources"), ("number_blocks", "records")}
 # References the database can't express as foreign keys: (table, target, column, curvature).
 # Drawn dashed; reviews -> match_links bows right to pass beside the evidence box.
 LOGICAL_REFS = [
@@ -107,6 +114,7 @@ LINE_H = 0.135
 def _schema_keys() -> tuple[dict[str, list[str]], list[tuple[str, str, str]]]:
     """Primary-key columns per table and (table, referenced table, column) foreign keys."""
     con = connect()
+    con.execute(NANP_DDL)  # in the database the paper leads with (merge variant B)
     rows = con.execute(
         "SELECT table_name, constraint_type, constraint_column_names, referenced_table "
         "FROM duckdb_constraints() "
@@ -227,7 +235,8 @@ def schema_figure() -> plt.Figure:
     # (table, target, dashed, curvature) for every arrow: one per (table, referenced table)
     # pair, since the box lists every FK column, then the dashed logical references.
     edges = [(t, r, False, BOWED_FKS.get((t, r), 0.0))
-             for t, r in dict.fromkeys((t, r) for t, r, _ in fks if t != r)]  # fmt: skip
+             for t, r in dict.fromkeys((t, r) for t, r, _ in fks if t != r)
+             if (t, r) not in UNDRAWN_FKS]  # fmt: skip
     edges += [(t, r, True, rad) for t, r, _, rad in LOGICAL_REFS]
 
     # Where straight arrows end on a box's side: several arrows arriving on one side are
@@ -320,7 +329,7 @@ STATUS_LABEL = {"built": "Built", "partial": "Partly built", "planned": "Planned
 STAGES = [
     (
         "1  Sources",
-        "FCC ULS, Form 602, GLEIF bulk downloads; dated, SHA-256 fingerprinted",
+        "FCC ULS, Form 602, GLEIF bulk; RMD, NANPA, exhibits by hand; dated, SHA-256",
         "ingest/  →  data/ (gitignored)",
         "built",
     ),
@@ -350,9 +359,9 @@ STAGES = [
     ),
     (
         "6  Outputs",
-        "Markdown report built; library search API and web app planned",
-        "ground_truth.py  →  results/dev_cases.md",
-        "partial",
+        "Reports, paper tables and figures, library API, phone-number lookup, local web app",
+        "results/, api.py, webapp/",
+        "built",
     ),
     (
         "7  User review",
@@ -484,10 +493,10 @@ def architecture_figure() -> plt.Figure:
     side(
         5,
         "Evaluation answer keys",
-        "Held-out cases, negative controls",
+        "Held-out cases, negative controls, plants",
         "ground_truth/negative_controls.csv",
-        "partial",
-        (0, (4, 2)),
+        "built",
+        "-",
     )
 
     # Legend.
@@ -514,7 +523,7 @@ def architecture_figure() -> plt.Figure:
     ax.text(
         0.25,
         0.22,
-        "Python ≥ 3.11 · DuckDB · Splink · NumPy · SciPy · hatchling build · pytest · "
+        "Python ≥ 3.11 · DuckDB · Splink · NumPy · SciPy · Flask web app · Docker · pytest · "
         "ruff lint and format checks in GitHub Actions · AGPL-3.0",
         ha="left",
         va="center",
@@ -530,7 +539,7 @@ def architecture_figure() -> plt.Figure:
 PIPELINE = [
     (
         "Collect",
-        "FCC ULS, Form 602 and GLEIF bulk downloads",
+        "FCC ULS, Form 602 and GLEIF bulk downloads; RMD and NANPA files by hand",
         "dated, fingerprinted snapshots",
         "built",
     ),
@@ -562,8 +571,8 @@ PIPELINE = [
     (
         "Present",
         "Every result traced to its sources; unverified matches shown separately",
-        "report built; API and web app planned",
-        "partial",
+        "reports, paper tables, library API, local web app",
+        "built",
     ),
 ]
 

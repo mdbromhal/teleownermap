@@ -92,8 +92,9 @@ def region_code(region: str | None) -> str:
 
 
 def load_or_create_key(path: Path | None = None) -> bytes:
-    """Read the installation's key, creating a random one (user-only permissions) if absent."""
-    path = Path(os.environ.get(KEY_ENV, path or DEFAULT_KEY_PATH))
+    """Read the installation's key, creating a random one (user-only permissions) if absent.
+    Key file: `path` if given, else $TELEOWNERMAP_HMAC_KEY_FILE, else the default location."""
+    path = Path(path or os.environ.get(KEY_ENV) or DEFAULT_KEY_PATH)
     if path.exists():
         return path.read_bytes()
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)

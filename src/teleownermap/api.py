@@ -71,11 +71,9 @@ class Hit:
         lines = [head]
         if self.matched_name and self.matched_name != self.name:
             lines.append(f"  matched name: {self.matched_name}")
-        if not self.entity_ids:
-            pass
-        elif len(self.entity_ids) == 1:
+        if len(self.entity_ids) == 1:
             lines.append(f"  id: {self.entity_ids[0]}")
-        else:
+        elif self.entity_ids:
             lines.append(f"  ids ({len(self.entity_ids)}): {', '.join(self.entity_ids[:5])}"
                          + (" ..." if len(self.entity_ids) > 5 else ""))  # fmt: skip
         if self.note:

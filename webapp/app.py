@@ -52,6 +52,14 @@ def _jsonable(obj):
     return obj
 
 
+def _number(value, kind, name: str):
+    """A query parameter as `kind` (int or float); a 400 error instead of a 500 if it isn't."""
+    try:
+        return kind(value)
+    except (TypeError, ValueError):
+        abort(400, f"{name} must be a number.")
+
+
 def create_app(db_path: str | Path = api.DEFAULT_DB, token: str | None = None,
                con=None) -> Flask:  # fmt: skip
     """`con` lets tests pass an in-memory database; otherwise `db_path` is opened read-only."""
@@ -113,7 +121,7 @@ def create_app(db_path: str | Path = api.DEFAULT_DB, token: str | None = None,
         q = request.args.get("q", "").strip()
         if not q:
             return jsonify(hits=[])
-        limit = min(int(request.args.get("limit", 25)), 100)
+        limit = max(1, min(_number(request.args.get("limit", 25), int, "limit"), 100))
         fn = api.find_person if request.args.get("kind") == "person" else api.find_entity
         return jsonify(hits=_jsonable(fn(db(), q, limit=limit)))
 
@@ -132,7 +140,7 @@ def create_app(db_path: str | Path = api.DEFAULT_DB, token: str | None = None,
             dt.date.fromisoformat(date)
         except ValueError:
             abort(400, "Date must be YYYY-MM-DD.")
-        min_share = float(request.args.get("min_share", 0.01))
+        min_share = max(0.0, _number(request.args.get("min_share", 0.01), float, "min_share"))
         key = (entity_id, date)
         with lock:
             own = cache.get(key)

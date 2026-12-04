@@ -4,10 +4,10 @@ plant counts as found when the hidden owner's probability range is above zero).
 
 Patterns (each attached to its own synthetic licensee, so plants never change real results
 or each other):
-- shell: a chain of 2-5 shell companies between the licensee and the hidden owner. Half are
-  fully documented (Form 602-shaped direct holdings at every level). Half have a gap: the top
-  shell never files, and only the licensee's own filing names the hidden owner as an
-  indirect holder, so only the named-upstream view can reach it.
+- shell: a chain of 2-5 hops (1-4 shell companies) between the licensee and the hidden
+  owner. Half are fully documented (Form 602-shaped direct holdings at every level). Half
+  have a gap: the top shell never files, and only the licensee's own filing names the
+  hidden owner as an indirect holder, so only the named-upstream view can reach it.
 - nominee: a person holds the licensee (or a shell above it) as a registered holder, and a
   stated "nominee for" link (as an enforcement order would allege) says they act for the
   hidden owner; the nominee rule must pass ownership through the person.

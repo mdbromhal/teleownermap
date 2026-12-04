@@ -133,3 +133,12 @@ def test_more_than_five_control_only_parties_become_one_node():
 def test_main_refuses_a_missing_database(tmp_path):
     with pytest.raises(SystemExit, match="docker compose run --rm setup"):
         webapp.main(["--db", str(tmp_path / "none.duckdb")])
+
+
+def test_bad_numeric_parameters_get_a_json_400(client):
+    # Regression (2026-12-04): a non-numeric limit/min_share gave Flask's HTML 500 page.
+    client.get(f"/?token={TOKEN}")
+    for url in ("/api/search?q=northstar&limit=abc", "/api/ownership/frn:1?min_share=x"):
+        r = client.get(url)
+        assert r.status_code == 400 and "must be a number" in r.get_json()["error"]
+    assert client.get("/api/search?q=northstar&limit=-5").status_code == 200  # clamped to 1

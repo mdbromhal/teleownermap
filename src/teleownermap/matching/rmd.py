@@ -53,7 +53,7 @@ from teleownermap.matching.prepare import _gleif_table, _normalize_names
 from teleownermap.matching.run import TOP_K, UNVERIFIED_THRESHOLD, _levels, drop_splink_tables
 from teleownermap.matching.staging_label import FIELDS, LABELS_PATH
 from teleownermap.matching.staging_label import SEED as LABEL_SEED
-from teleownermap.schema import MEMORY_LIMIT, THREADS
+from teleownermap.schema import MEMORY_LIMIT, THREADS, sql_path
 
 ROOT = Path(__file__).resolve().parents[3]
 STAGING_DB = DEFAULT_DATA_DIR / "rmd_staging.duckdb"
@@ -307,7 +307,7 @@ def run(staging: Path = STAGING_DB, main: Path = MAIN_DB, model_dir: Path = MODE
     start = time.monotonic()
     source_id, providers = load_providers(main)
     con = connect_staging(staging)
-    con.execute(f"ATTACH '{main}' AS m (READ_ONLY)")
+    con.execute(f"ATTACH {sql_path(main)} AS m (READ_ONLY)")
     row = con.execute(
         "SELECT source_id FROM m.sources WHERE source_type = 'gleif_golden_copy' "
         "AND source_id LIKE '%/lei2' ORDER BY snapshot_label DESC LIMIT 1"

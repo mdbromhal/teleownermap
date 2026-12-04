@@ -42,6 +42,8 @@ Download the project from its GitHub page (**Code → Download ZIP**) and unzip 
 cd ~/Downloads/Mapping-Telecom-Ownership-Using-Tor-Anonymity-Analysis-Techniques
 ```
 
+(A folder unzipped from GitHub's ZIP ends in `-main`; use the name you see.)
+
 **Run every command in this guide from inside this folder.** The tool saves its data in a `data` folder and its results in a `results` folder here.
 
 ## 3. Install
@@ -148,7 +150,7 @@ NANPA's report says which company holds each block of 10,000 phone numbers (area
 python -m teleownermap.ingest nanp
 ```
 
-**For now this loads into its own file, `data/nanp_staging.duckdb`, not the main database**, so search (step 7) doesn't show NANP companies yet; `results/nanp_coverage.md` (step 8) reports what it holds. To load it into the main database instead, add `--db data/teleownermap.duckdb`.
+**This loads into its own file, `data/nanp_staging.duckdb`, not the main database**, so search (step 7) doesn't show NANP companies yet; `results/nanp_coverage.md` (step 8) reports what it holds. To load it into the main database instead, add `--db data/teleownermap.duckdb`.
 
 ### How long loading takes
 
@@ -195,7 +197,7 @@ The same command has other parts used for checking match quality (`sample`, `lab
 python -m teleownermap.matching.nanp run
 ```
 
-**RMD names in a database matched before the RMD was loaded.** You don't need this on a fresh install: if you follow steps 5–6 in order, `matching run` already includes RMD names. Our own database was matched before the RMD import and stays unchanged until after 2026-12-07, so RMD providers were matched separately with the saved matching models (no retraining), reading the main database without changing it and saving "possibly same" candidates in `data/rmd_staging.duckdb` (about 1 minute):
+**RMD names in a database matched before the RMD was loaded.** You don't need this on a fresh install: if you follow steps 5–6 in order, `matching run` already includes RMD names. Our own database was matched before the RMD import and was kept unchanged, so RMD providers were matched separately with the saved matching models (no retraining), reading the main database without changing it and saving "possibly same" candidates in `data/rmd_staging.duckdb` (about 1 minute):
 
 ```
 python -m teleownermap.matching.rmd run
@@ -253,11 +255,29 @@ Each command writes a report to `results/`. Open the `.md` files in any text edi
 | Planted structures (`planted.md`) | see below | FCC, GLEIF, matching | not timed |
 | RMD coverage (`rmd_coverage.md`) | `python -m teleownermap.rmd_coverage` | RMD | about 30 seconds |
 | NANP coverage (`nanp_coverage.md`) | `python -m teleownermap.matching.nanp report` | NANP, NANP matching | under a minute |
-| RMD matching (`rmd_matching.md`) | `python -m teleownermap.rmd_matching` | the separate RMD matching run (step 6) | not timed yet |
+| RMD matching (`rmd_matching.md`) | `python -m teleownermap.rmd_matching` | the separate RMD matching run (step 6) | seconds |
+| Held-out case study (`case_study.md`) | `python -m teleownermap.case_study` | FCC, GLEIF, matching | about 10 seconds |
 | Paper tables (`paper_tables.md`, `.tex`) | `python -m teleownermap.paper_tables` | the reports above | seconds |
 | Paper figures (`figures/`) | `python scripts/make_result_figures.py` | paper tables; `pip install -e ".[figures]"` | seconds |
 
 Run the paper tables and figures last: they read the other reports.
+
+**Merge variants (optional).** The paper compares three versions: the main database, variant A (the NANP data and the stored NANP/RMD "possibly same" links loaded into a copy) and variant B (a copy with the NANP data and all matching rerun). Each lives in its own copy, so the main database never changes; each copy is about 9 GB:
+
+```
+cp data/teleownermap.duckdb data/teleownermap.merged_a.duckdb
+python -m teleownermap.merge_staging --db data/teleownermap.merged_a.duckdb --nanp --links
+
+cp data/teleownermap.duckdb data/teleownermap.merged_b.duckdb
+cp data/nanp_staging.duckdb data/nanp_staging.merged_b.duckdb
+python -m teleownermap.merge_staging --db data/teleownermap.merged_b.duckdb --nanp
+python -m teleownermap.matching run --db data/teleownermap.merged_b.duckdb --model-dir results/merged_b
+python -m teleownermap.matching.nanp run --staging data/nanp_staging.merged_b.duckdb --main data/teleownermap.merged_b.duckdb --model-dir results/merged_b
+python -m teleownermap.merge_staging --db data/teleownermap.merged_b.duckdb --links --no-rmd --nanp-staging data/nanp_staging.merged_b.duckdb
+python -m teleownermap.matching evaluate --db data/teleownermap.merged_b.duckdb --rescore --out results/merged_b/match_eval.md
+```
+
+Then rerun the reports above for each copy with `--db` and an output path under `results/merged_a/` or `results/merged_b/` (and for the main database under `results/merged_current/`), build each folder's tables with `python -m teleownermap.paper_tables --db <copy> --results <folder> --out <folder>`, and compare them with `python -m teleownermap.merged_compare` (writes `results/merged_vs_current.md`).
 
 The planted-structure test works on a clearly marked copy of the database, never the original:
 

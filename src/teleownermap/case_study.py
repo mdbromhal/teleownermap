@@ -1,5 +1,6 @@
-"""Held-out case-study reconstruction (P1, P2, P10–P12), scored as a hybrid (decisions
-2026-11-23 and 2026-12-04):
+"""Held-out case-study reconstruction (P1, P2, P10–P12): hand-built graphs and a tool run.
+
+Scored as a hybrid (decisions 2026-11-23 and 2026-12-04):
 
 - Hand-built graphs in ground_truth/graphs/held_out/: the "disclosed" view (companies' own
   filings and publications) against the "full" view (plus hidden links from court, DOJ and SEC
@@ -15,7 +16,7 @@
   The bulk file holds only each filer's newest filing, so this run uses present-day filings,
   not the case dates.
 
-    python -m teleownermap.case_study [--db PATH] [--no-db]
+    python -m teleownermap.case_study [--db PATH] [--no-db] [--out PATH]
 
 Writes results/case_study.md.
 """

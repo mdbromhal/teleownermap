@@ -20,6 +20,7 @@ from pathlib import Path
 import duckdb
 
 from teleownermap.matching.nanp import clean
+from teleownermap.schema import sql_path
 
 POOLED_NOTE = (
     "Pooled code: blocks of 1,000 numbers within it may be held by other carriers "
@@ -191,7 +192,7 @@ def lookup_numbers(numbers: list[str], staging: Path, main: Path | None) -> list
     con = duckdb.connect(str(staging), read_only=True)
     attached = False
     if main and Path(main).exists():
-        con.execute(f"ATTACH '{main}' AS m (READ_ONLY)")
+        con.execute(f"ATTACH {sql_path(main)} AS m (READ_ONLY)")
         attached = True
     try:
         return [lookup(con, n, main_attached=attached) for n in numbers]

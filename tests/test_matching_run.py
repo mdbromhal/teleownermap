@@ -417,3 +417,16 @@ def test_evaluate_rescore_places_labels_by_current_scores(con, tmp_path):
     report = label.evaluate(con, path, rescore=True)
     assert "re-placed" in report and f"{len(rows) + 1} of {len(rows) + 1} pairs labeled" in report
     assert "re-placed" not in label.evaluate(con, path)
+
+
+def test_help_key_shows_the_callers_intro(con, tmp_path, capsys):
+    # Regression (2026-12-04): `h` printed the FCC intro even when a caller (the NANP/RMD
+    # labeler) passed its own.
+    from teleownermap.matching import label
+
+    path = tmp_path / "labels.csv"
+    label.write_labels(label.draw_sample(con, 2), path)
+    keys = iter(["", "h", "q"])  # Enter to start, help, quit
+    label.label_cli(con, path, ask=lambda prompt: next(keys), intro="CUSTOM INTRO TEXT")
+    out = capsys.readouterr().out
+    assert out.count("CUSTOM INTRO TEXT") == 2 and "SAME LEGAL ENTITY" not in out

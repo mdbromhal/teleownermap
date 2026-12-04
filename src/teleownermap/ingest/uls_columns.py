@@ -1,6 +1,7 @@
 """ULS public-access column names, generated from FCC's "ULS Data File Format"
 (public_access_database_definitions_20260319.pdf). Names are the FCC labels in snake_case;
-repeated labels get a numeric suffix. Regenerate rather than edit by hand."""
+repeated labels get a numeric suffix. Generated once from that PDF; if FCC changes the
+format, regenerate the whole table from the new PDF rather than editing entries by hand."""
 
 COLUMNS: dict[str, tuple[str, ...]] = {
     "HD": (

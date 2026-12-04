@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
-      - run: pip install "ruff>=0.6"
+      - run: pip install "ruff==0.17.1"  # same as local, so a new release can't fail the format check
       - run: ruff check .
       - run: ruff format --check .
 
@@ -27,5 +27,5 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
-      - run: pip install -e ".[dev]"
+      - run: pip install -e ".[dev,web,figures]"  # so the web app and figure tests run, not skip
       - run: pytest -q

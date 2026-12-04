@@ -384,7 +384,8 @@ def main() -> None:
     plan.add_argument("--all", action="store_true", help="include non-ownership exhibits")
     plan.add_argument("--manifest", type=Path, default=MANIFEST)
     wk = sub.add_parser("walk", help="show one FRN's downloads at a time from a CSV")
-    wk.add_argument("csv", type=Path, nargs="?", default=Path("ground_truth/exhibit_frns.csv"),
+    frns_csv = Path(__file__).resolve().parents[2] / "ground_truth" / "exhibit_frns.csv"
+    wk.add_argument("csv", type=Path, nargs="?", default=frns_csv,
                     help="CSV with an frn column (optional case, name)")  # fmt: skip
     wk.add_argument("--all", action="store_true", help="include non-ownership exhibits")
     wk.add_argument("--manifest", type=Path, default=MANIFEST)
@@ -399,7 +400,7 @@ def main() -> None:
     un.add_argument("target")
     un.add_argument("number", type=int)
     args = parser.parse_args()
-    con = connect(args.db)
+    con = connect(args.db, read_only=args.command in ("plan", "walk", "list"))
     if args.command == "plan":
         rows = plan_downloads(con, args.frns, args.all)
         if not rows:

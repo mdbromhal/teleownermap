@@ -407,8 +407,11 @@ def match_timing(con: duckdb.DuckDBPyConnection, match_id: str, group: list[str]
     `group` (evidence only; never feeds scores or metrics)."""
     from teleownermap.metrics.timing import pair_timing
 
-    a, b = con.execute("SELECT entity_a, entity_b FROM match_links WHERE match_id = ?",
-                       [match_id]).fetchone()  # fmt: skip
+    row = con.execute("SELECT entity_a, entity_b FROM match_links WHERE match_id = ?",
+                      [match_id]).fetchone()  # fmt: skip
+    if row is None:
+        raise KeyError(f"no match link {match_id!r}")
+    a, b = row
     members = sorted(set(group) | {a, b})
     return pair_timing(entity_events(con, members, event_types), a, b)
 

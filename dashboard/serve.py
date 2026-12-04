@@ -36,7 +36,17 @@ ALLOWED: tuple[tuple[str, str], ...] = (
 )
 
 # Files whose modification times the page uses to flag stale figures.
-WATCHED = ("src/teleownermap/schema.py", "docs/architecture.md", "scripts/make_figures.py")
+WATCHED = (
+    "src/teleownermap/schema.py",
+    "docs/architecture.md",
+    "scripts/make_figures.py",
+    "scripts/make_result_figures.py",
+    "results/dev_cases.md",
+    "results/negative_control_scores.md",
+    "results/rmd_coverage.md",
+    "results/planted.md",
+    "results/match_eval.md",
+)
 
 FIGURE_DIR = "results/figures"
 

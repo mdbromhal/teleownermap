@@ -1,0 +1,174 @@
+# Methodology: current state
+
+A reference to the method as it stands (2026-12-03), organized by topic. For the dated history, including dead ends, see `docs/methodology.md`; for the reasons behind each choice, see `docs/decisions.md`. Numbers come from `results/`.
+
+## 1. Ground truth
+
+**Cases** (`ground_truth/cases.md`)
+- 12 cases with concealed or contested ownership (P1–P12), plus Azercell (excluded).
+- Development: P3–P9 (7). Held out: P1, P2, P10–P12 (5); not used to shape design choices.
+- AI found candidate cases, documents and quotes; the author checked every hop against its primary document.
+- Hops with no primary quote are labeled gaps, not dropped.
+- Each hop has a legal status: stated / alleged / found / admitted / settled finding.
+
+**Development-case graphs** (`ground_truth/graphs/P3–P9.csv`)
+- Hand-built: 69 links, one per source statement, each tied to a `cases.md` row.
+- One snapshot date per case (from FCC order adoption dates where available).
+- Two views: *disclosed* (what the licensee's own filings state) vs *full* (all verified links, alleged and found included).
+- Publicly-traded flags sourced and checked for DISH (P4) and CITIC Telecom Int'l / CITIC Ltd (P9).
+
+**Negative controls** (`ground_truth/negative_control*.csv`)
+- 17 legitimate carriers; TDS dropped (overlaps P1/P2).
+- FRNs drafted from current-license licensee names; the author checked each one.
+- 88 FRNs across 13 controls. Controls 9 (Altice), 14 (Cogent), 17 (Leap/Cingular) have no FRNs.
+- Inactive FRNs included; Cingular/Cricket FRNs moved to control 1 (AT&T).
+- Answer key = each carrier's top parent. Control 7 (Frontier) updated per FRN for sales closed before the snapshot (Verizon ×10, BCE ×1).
+- 2 FRNs removed as belonging to another company (CommNet Cellular ≠ ATN's Commnet Wireless).
+
+## 2. Data sources
+
+| Source | Snapshot | What |
+|---|---|---|
+| FCC ULS bulk | 2026-10-24/25 | Licenses (market-based, cellular, paging, coast), Form 602/175 ownership, transfers (`a_aatc`) |
+| FCC RMD | 2026-11-23 | Robocall Mitigation Database CSV export (user-downloaded) |
+| GLEIF golden copy | 2026-10-30 | LEIs, parent relationships, reporting exceptions |
+| Form 602 exhibits | — | PDFs downloaded by hand (45 pages) |
+| NANPA OCN | 2026-11-23 | Central office code assignments; staging file only, not in the main DB |
+
+**FCC ownership (Form 602)**
+- Bulk file holds almost only each filer's newest filing (15,927 filings / 15,749 filers).
+- Record types: direct holders, control (officers, directors, management), named indirect holders (F) and named holdings (H).
+- FCC reports any link >50% or controlling as 100%, and repeats one stake at every level.
+- C (current) vs P (proposed): a filer with any C filing → only its C filings; P-only filers kept, labeled "proposed".
+- `type_entity` code "b" = government (checked on a ULS filing).
+
+**FCC transfers (`a_aatc`)**
+- Assignor → assignee, transferor → transferee links, with consent and consummation dates (1987–2026).
+
+**GLEIF**
+- Whole golden copy staged; entities promoted only along parent chains from matched LEIs.
+- GLEIF's percentage is accounting consolidation, not equity, so it's labeled as such.
+- "Ultimately consolidated by" kept as a cross-check, outside the graphs.
+
+**RMD**
+- 11,612 filings / 11,593 providers, attached by FRN.
+- Names no owners; parent/affiliate fields only on web pages (not loaded).
+- Self-listed other FRNs → "self-reported same company" evidence, not merges.
+
+**NANP (OCN)** (`results/nanp_coverage.md`)
+- 205,414 central office codes; 2,946 OCN companies, one entity each.
+- Same names across OCNs linked as evidence, not merged.
+- Exact cleaned-name links to FCC/RMD/GLEIF for 2,567 OCN companies (87.1%; 91.3% of assigned blocks); unverified, precision not measured.
+
+**Exhibits**
+- FCC blocks automated download → guided manual import.
+- Text extracted (PyMuPDF, no AI, no OCR); evidence only, never turned into links.
+
+## 3. Collection and storage
+
+- Honest client label; ≥1 s between requests; stop on any HTTP 403/429.
+- FCC bulk via curl (FCC refused Python's client); GLEIF via Python.
+- Every downloaded file kept unchanged with URL + SHA-256.
+- DuckDB, statement-based: raw records never edited; every fact traces to a source record.
+- Matches, modeled links and metrics are computed on top, never written into raw data.
+- DuckDB capped at 1 GB / 4 threads; full FCC load ~13 min, ~2.6 GB peak.
+
+## 4. Privacy
+
+- A person's street, city, ZIP, phone, fax, email and an individual licensee's transmitter sites are stored only as HMAC-SHA256 hashes.
+- Random per-installation key, kept outside the DB.
+- Race, ethnicity, sex never stored.
+- Addresses normalized across FCC/GLEIF before hashing (region codes, street lines, country spellings).
+- Exhibit text excluded from exports by default.
+- Search shows people with state, country and roles only.
+
+## 5. Entity matching
+
+- Splink (DuckDB backend); links stored with per-comparison evidence, never merges.
+- Three models: FCC company↔company, FCC company↔GLEIF, FCC person↔person.
+- Names romanized (anyascii); legal form split out and canonicalized.
+- Comparisons: name (exact + frequency, Jaro-Winkler ≥0.95 / ≥0.88), legal form, one combined "contact" comparison (address / phone / email hashes), entity type.
+- Name m-probabilities set by hand; the rest by EM (unsupervised EM learned "shares an office" instead of "same entity").
+- Candidates need name JW ≥ 0.88. Shared contacts go in a separate table (`shared_contacts`) as relationship evidence, not identity.
+- Threshold 0.9, fixed before labeling.
+- FRNs with unrelated names flagged (`frn_name_conflicts`); 20,813 of 90,180 FRNs have >1 name.
+- RMD names not yet matched (matching not rerun after the import).
+
+**Match evaluation** (`results/match_eval.md`)
+- 206 seeded pairs across 11 strata; one labeler; scores hidden; two rounds (unsure pairs revisited with filing dates and name years).
+- Rank-1 precision at ≥0.9: org_fcc 100% (92–100), org_gleif 97% (85–99), person_fcc 84% (62–94; n=19).
+- Below 0.9, still the same entity: companies 87–92%, people 41% → threshold is conservative.
+- Recall only over pairs the blocking rules proposed.
+
+## 6. Ownership model and metrics
+
+**Walk**
+- Absorbing Markov chain over equity stakes × link confidence.
+- Each company's unaccounted share → its own "unknown owner" endpoint.
+- Listed companies' unaccounted share → "public shareholders".
+- Share ranges kept as ranges; unstated share = 0–100%. Results are lower/upper bounds over all range ends (numerical search for entropy).
+- Nominee links pass ownership/control through to the principal.
+- An unclassified starting licensee is walked like a company (fixes the "licensee owns itself" error).
+- Owners summing >100% at the high end are scaled down together and flagged "over-allocated".
+
+**Metrics**
+- Owner probabilities; unknown share; public share.
+- Shannon entropy (all endpoints and known-only).
+- Anonymity set size; expected hops / hop distribution.
+- Control reach: unweighted, over the whole equity chain (control on any owner counts at its hop + 1).
+- "Control without equity" flag, unless the controller's own owners hold equity in the chain.
+
+**Views**
+- *Documented*: stated equity/nominee links only.
+- *Unverified*: + match links ≥0.9 (labeled "possible match, unverified").
+- *Named-upstream*: documented + Form 602 named indirect holders/holdings as modeled links (0 to the stated share), walked further.
+  - Skips named links filed after the snapshot and parties with a documented link into the same company.
+  - Double-count fix: drop named Y → C when Y already reaches C via other owners that can carry ≥ Y's stated share; else keep with a note. On the 88 FRNs: 9,741 dropped, 112 kept (49 FRNs).
+
+**Timing evidence**
+- Percentile of pair timing / lead time within a user-chosen comparison group.
+- Flagged when the group has <30 entities; groups may contain shells.
+- Shown as evidence only; never feeds scores or metrics.
+
+## 7. Evaluation
+
+**Development cases** (`results/dev_cases.md`)
+- Disclosed vs full view at each case's snapshot.
+- Equity metrics identical in both views for all licensees; the hidden structure shows up only in control reach (P3 DePriest, P4 DISH, P5 Gabelli).
+- Hybrid: scored where bulk data rebuilds a case; walk-throughs (graphs + exhibits) for older cases.
+
+**Planted structures** (`results/planted.md`)
+- 30 synthetic structures in a marked DB copy, each on its own synthetic licensee.
+- Shell chains (documented / named-only gap), nominees (stated / clue-only / secret), GLEIF parents (unverified / confirmed / below threshold).
+- All 30 behave as designed in all views (documented 12/12, unverified 18/18, named-upstream 17/17; 3/3 clue-only shown as "shares contact details").
+- Tests behaviour, not real-world prevalence.
+
+**Negative controls** (`results/negative_controls.md`, `results/negative_control_scores.md`)
+- Snapshot 2026-10-25; 88 FRNs.
+- Alarm = owner outside the expected parent with >10% (upper end of its range).
+- Six labeling rules set by the author: actual owner, family, known major holder (correct alarms); stale filing, tool data error, unresolved (false alarms); plus wrong FRN → removed.
+- Labels drafted by AI with a cited source + quote; all checked by the author.
+- FRN = false alarm if any alarming owner is wrong.
+- Results:
+  - Parent recovered: documented 54/88 (61.4%), named-upstream 55/88 (62.5%).
+  - False-alarm FRNs: documented 1 (1.1%), 0 without stale filings; named-upstream 22 (25.0%: 14 stale, 5 data error, 4 unresolved, overlapping), 9 (10.2%) without stale filings.
+  - 40 alarming (control, owner) pairs: 19 actual owner, 13 stale, 4 known holder, 2 family, 1 data error, 1 unresolved.
+
+**RMD coverage** (`results/rmd_coverage.md`)
+- Of 11,593 providers: 17.5% already in DB, 5.4% hold FCC licenses, 13.9% any recorded owner, 6.2% documented owner, 2.5% chain ≥2 hops.
+- Foreign providers: 13 of 2,194 in DB.
+
+## 8. Outputs
+
+- Paper tables: `python -m teleownermap.paper_tables` → `results/paper_tables.{md,tex}`.
+- Figures: `scripts/make_figures.py` (schema/architecture/pipeline), `scripts/make_result_figures.py` (results; numbers parsed from `results/`).
+- Library API (`teleownermap.api`): `find_entity`, `find_person`, `describe`, `ownership(entity_id, snapshot)`; read-only.
+- Local project dashboard (`dashboard/`).
+
+## 9. Tried and dropped (one line each; see `methodology.md`)
+
+- Automated exhibit crawler: FCC refuses self-identified requests.
+- Fully unsupervised Splink EM: learned shared offices, not identity.
+- Date-aware C/P rule: no effect in 2026; erased past-date evidence.
+- Per-party share cap (rule B) for double counting: changed no alarm.
+- Tor analogy in title and framing: removed.

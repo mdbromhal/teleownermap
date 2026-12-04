@@ -1,49 +1,81 @@
-# Draft: Limitations and AI-use disclosure (for the paper)
+# Notes: Limitations and AI-use disclosure
 
-**Draft for the user to edit (2026-11-30).** Built from `ASSUMPTIONS.md`, `docs/decisions.md`, `docs/methodology.md`, `docs/plan.md` and `results/paper_tables.md`. Each paragraph ends with its source in `[src: …]` so you can check it. Delete those tags before pasting. `[USER: …]` marks something only you can fill in. Numbers come from `results/paper_tables.md` as of 2026-11-30. Recheck them after the layers-ownership fix and the alarm labeling land.
-
----
+Bullet notes to write from (2026-12-03). Numbers from `results/paper_tables.md`. Sourced paragraph version: git commit 524d3f9. `[OPEN: …]` = still waiting on something.
 
 ## Limitations
 
-**Data coverage.** The tool currently uses only public US records and one global registry: FCC ULS bulk files (four license services: market-based, cellular, paging and coast, plus every transfer of control in `a_aatc`), the FCC Robocall Mitigation Database (RMD) export, and GLEIF. Ownership that appears only in state corporate registries, OpenCorporates, ICIJ leaks or foreign national registries is invisible to it. Licensees that hold only microwave, amateur, GMRS, ship, aircraft or private land-mobile licenses are not loaded. The RMD export carries no parent or affiliate fields; those appear only on each filing's web page and are not yet ingested. The NANP Operating Company Number data (2,948 OCNs, 205,414 number blocks) has been downloaded, but its import is still in progress, so this paper does not yet connect telephone numbers to companies. [src: ASSUMPTIONS.md §1, §6; decisions 2026-11-23 RMD/NANP; 2026-11-30 "write the paper draft first"; tab:data]
+**Data coverage**
+- Sources: FCC ULS bulk files (4 services: market-based, cellular, paging, coast; all transfers in `a_aatc`), FCC Robocall Mitigation Database (RMD) export, GLEIF.
+- Not used: state corporate registries, OpenCorporates, ICIJ leaks, foreign national registries.
+- Licensees holding only microwave / amateur / GMRS / ship / aircraft / private land-mobile licenses are not loaded.
+- RMD export has no parent/affiliate fields (only on each filing's web page; not ingested).
+- NANP OCN data (2,946 OCN companies, 205,414 number blocks) imported only into a separate staging file; not in the main DB or any other result.
+- Exact cleaned-name links for 2,567 of 2,946 OCN companies (87.1%, holding 91.3% of assigned blocks); all unverified, precision not measured.
 
-**Ownership filings.** FCC's bulk ownership file holds only each filer's current Form 602, so past ownership reports cannot be reconstructed from bulk data. Upper ownership layers often appear only in exhibit PDFs. FCC blocks automated downloads of these, so they must be downloaded by hand (45 pages imported so far), and their text is used only as searchable evidence, never turned into ownership links. Scanned exhibits without a text layer are not read (no OCR). [src: ASSUMPTIONS.md §6; decisions on exhibits]
+**Ownership filings**
+- FCC's bulk ownership file holds almost only each filer's newest Form 602 (15,927 filings for 15,749 filers), so past ownership can't be rebuilt from bulk data.
+- Upper layers are often only in exhibit PDFs; FCC blocks automated download, so they're downloaded by hand (45 pages so far).
+- Exhibit text is searchable evidence only, never turned into links; scanned exhibits aren't read (no OCR).
 
-**Proposed vs. current filings.** Form 602 filings are either Current (C) or Proposed (P). Where a filer has both, we use only its C filings. Filers with only P filings keep them, labeled "proposed." We do not check whether each proposed deal closed. More importantly, FCC's bulk ownership file keeps almost only each filer's newest Form 602 (15,927 filings for 15,749 filers), so results at past case dates use present-day filings. A date-aware rule that kept only filings made by the snapshot was measured and dropped: it changed nothing at the 2026 snapshot and removed nearly all Form 602 evidence at past case dates (e.g. MariTEL's DePriest link in 2005). Real ownership history would need archived weekly bulk files. [src: decision 2026-11-30 "Drop the date-aware Form 602 C/P rule" and its methodology entry (branch metric-fixes); ASSUMPTIONS.md §3]
+**Current vs. proposed filings**
+- A filer with any C (current) filing: only its C filings are used. A filer with only P (proposed) filings: kept, labeled "proposed".
+- Whether each proposed deal closed is not checked.
+- Results at past case dates use present-day filings.
+- A date-aware rule was measured and dropped: no change at the 2026 snapshot, and it removed nearly all Form 602 evidence at past dates (e.g. MariTEL's DePriest link, 2005).
+- Real history would need archived weekly bulk files.
 
-**Counting indirect holders.** Form 602 lists one stake again at every level of a chain (e.g. NTT DoCoMo and NTT for a single ~16% stake in AT&T Wireless). Our documented view therefore counts only direct holders. The "with named upstream parties" view adds indirect holders as modeled links. To avoid counting one stake at every level, a named link from Y to a company is dropped when Y already reaches that company through another owner and those routes can carry at least Y's stated share; otherwise the link is kept, so no party falls below what its filing states. On the negative controls this dropped 10,388 named links and kept 114 where dropping would undercount. Shares in this view remain upper bounds (e.g. Japan's Ministry of Finance now appears with up to 16% in AT&T's chain, where ~6% is the true ceiling). [USER: these numbers are from branch `metric-fixes`, not merged yet; recheck after the merge.] [src: decisions/methodology 2026-11-30 "rule A" on branch metric-fixes; ASSUMPTIONS.md §3 Form 602 specifics]
+**Counting indirect holders**
+- Form 602 repeats one stake at every level of a chain (e.g. NTT DoCoMo and NTT for one ~16% stake in AT&T Wireless).
+- Documented view: direct holders only. Named-upstream view: adds indirect holders as modeled links.
+- Double-count fix: drop named link Y → C if Y already reaches C via another owner and those routes carry ≥ Y's stated share; otherwise keep it.
+- On the 88 negative-control FRNs: 9,741 named links dropped, 112 kept (on 49 FRNs) to avoid undercounting.
+- Named-upstream shares are still upper bounds (Japan's Ministry of Finance: up to 16% in AT&T's chain; true ceiling ~6%).
 
-**Entity matching.** Records are linked by probabilistic matching (Splink), never merged. Measured on 206 pairs hand-labeled by a single labeler, rank-1 precision at the 0.9 threshold was 97–100% for companies but 84% for people (95% interval 62–94%, only 19 labeled). The 0.9 threshold was fixed before labeling and not tuned on the labels. It is conservative: most company candidates below it were still the same entity, so the "including unverified matches" view captures under half of the FCC duplicates. Recall is measured only over pairs the blocking rules proposed, so renamed companies with a different first word and address are never scored. Entities with many names get more chances to match, and transliterated or common names carry residual bias. [src: tab:match; ASSUMPTIONS.md §5, §6; decision "Keep the 0.9 threshold"]
+**Entity matching**
+- Splink probabilistic matching; records are linked, never merged.
+- 206 pairs, one labeler. Rank-1 precision at 0.9: companies 97–100%; people 84% (95% CI 62–94%, n=19).
+- Threshold fixed before labeling, not tuned.
+- Conservative: most company candidates below 0.9 were the same entity; the "unverified matches" view catches under half of FCC duplicates.
+- Recall only over pairs proposed by blocking, so a renamed company with a different first word and address is never scored.
+- Bias: entities with many names get more chances; transliterated/common names.
 
-**Shared FRNs.** Some filings list directors and subsidiaries under the filer's own FCC Registration Number. Because records sharing an FRN are treated as one entity, those parties are folded into the filer (e.g. Doyon, Limited's FRN carries about 50 names and is typed "person"). This weakens person matching and can hide ownership layers. A fix requires a rebuild and re-labeling and is left for future work. [src: decision "Report the FRN-sharing ingest problem"; ASSUMPTIONS.md §6]
+**Shared FRNs**
+- Some filings put directors/subsidiaries under the filer's own FRN, so they fold into the filer (Doyon, Limited: ~50 names, typed "person").
+- This weakens person matching and can hide layers; fixing it needs a rebuild and re-labeling (future work).
 
-**Modeling choices.** Share ranges are kept as ranges, and unstated shares are 0–100%, so many metrics are bounds rather than point values. Unaccounted shares of publicly traded companies are labeled "public shareholders" rather than hidden owners. [USER: DISH (P4), CITIC Telecom International and CITIC Limited (P9) were verified as listed at their snapshots on 2026-11-30. The flags for China Mobile Limited (P6), China Telecom Corporation Limited (P7) and China Unicom (Hong Kong) Limited (P8) weren't part of that check. Say whether those are sourced (e.g. in the FCC orders) before claiming "all".] In the hand-built case graphs, owners above a publicly traded company are not modeled (e.g. the Ergens' ~52% of DISH). Each case is analyzed at a single snapshot date, so change over time (e.g. P9's 2008 CITIC transfer) is not measured. Timing evidence is never used in scores, and its comparison groups may themselves contain shell companies. [src: ASSUMPTIONS.md §3, §4, §6]
+**Modeling choices**
+- Share ranges kept as ranges; an unstated share = 0–100%, so many metrics are bounds.
+- Unaccounted shares of listed companies are labeled "public shareholders", not hidden owners.
+- Listed-company flags verified at snapshot: DISH (P4), CITIC Telecom International and CITIC Limited (P9). [OPEN: P6 China Mobile Ltd, P7 China Telecom Corp Ltd, P8 China Unicom (HK) await `scripts/check_listing_quotes.py`]
+- Case graphs don't model owners above a listed company (e.g. the Ergens' ~52% of DISH).
+- One snapshot per case, so change over time (e.g. P9's 2008 CITIC transfer) is not measured.
+- Timing evidence is never scored; its comparison groups may contain shells.
 
-**Evaluation.** Ground truth is small: seven development cases (P3–P9) and five held-out cases (P1, P2, P10–P12), with Azercell excluded. Because bulk data holds only recent filings, case reconstruction is a hybrid: scored with numbers where bulk data and the transfer records can rebuild a case, and given as walk-throughs with hand-built graphs and imported exhibits for older cases. The planted-structure test uses synthetic licensees in a marked database copy. It checks that the walk, nominee rule, named-upstream view and match handling behave as designed. It does not measure how often real owners are hidden this way, and fully secret nominees are by design undetectable. For the negative controls (90 user-verified FRNs of 13 legitimate carriers), the answer key names only each carrier's top parent, so subsidiaries, former names and disclosed major shareholders can trigger alarms. [USER: draft vs. final: "The alarm counts reported here are unreviewed and are an upper bound on false alarms" (draft) → for the final, the rule-based labels (six rules, user-checked citations) and the breakdown by cause.] [src: plan.md week 1; decision "Score case reconstruction as a hybrid"; ASSUMPTIONS.md §5b; tab:negctl, tab:alarms; decisions 2026-11-30 alarm rules]
+**Evaluation**
+- Small ground truth: 7 dev cases (P3–P9) and 5 held-out (P1, P2, P10–P12); Azercell excluded.
+- Case reconstruction is a hybrid: scored where bulk data and transfers can rebuild a case; walk-throughs (hand-built graphs + exhibits) for older ones.
+- Planted test (synthetic licensees, marked DB copy): checks the tool behaves as designed, not how often real owners hide this way. Fully secret nominees are undetectable by design.
+- Negative controls: 88 user-verified FRNs of 13 carriers (2 wrong-company FRNs removed). The key names only the top parent, so subsidiaries, former names and disclosed holders can alarm.
+- Parent recovered: documented 54/88 (61.4%), named-upstream 55/88 (62.5%).
+- False alarms as a user sees them (FRNs with ≥1 wrong owner >10%): documented 1 (1.1%, a stale filing); named-upstream 22 (25.0%: 14 stale, 5 data error (all Japan's Ministry of Finance), 4 unresolved; causes overlap; 12 also show a correct owner).
+- Without stale filings: documented 0; named-upstream 9 (10.2%).
+- 40 alarming (control, owner) pairs: 19 actual owner (answer-key errors caught), 13 stale, 4 known holder, 2 family, 1 data error, 1 unresolved.
+- The "licensee owns itself" tool error (unclassified starting licensee) was fixed before scoring.
+- Stale filings are themselves a finding: public ownership records go out of date (the tool could flag filings that predate a completed transfer using `a_aatc`).
+- Source: `results/negative_control_scores.md`, `tab:alarms`.
 
-**Privacy and misuse.** Personal details are stored only as keyed hashes, but an installation's administrator can brute-force them. The method is public and can be used by the people it studies as well as by journalists. [src: ASSUMPTIONS.md §2, §6]
+**Privacy and misuse**
+- Personal details are stored only as keyed hashes, but an installation's admin can brute-force them.
+- The method is public, so the people it studies can use it too.
 
-**Hardware.** The 8 GB RAM / ~20 GB disk target for a full load is not yet confirmed. [src: ASSUMPTIONS.md §6 (open)]
-
----
+**Hardware**
+- 8 GB RAM / ~20 GB disk target for a full load not yet confirmed.
 
 ## AI-use disclosure
 
-> Generative AI (Anthropic's Claude, used through Claude Code [USER: confirm tool/model names and any others used, e.g. for writing or editing the paper]) was used in three ways.
->
-> *Ground-truth research.* AI found candidate cases, primary documents and exact quotes for the ground-truth set. Nothing counted until the author checked every ownership hop against its primary document. Hops without a primary quote were relabeled as gaps rather than kept. [src: decisions.md line 45 "For ground truth, AI only finds …"; cases.md header; plan.md week 1 "User verifies every hop"]
->
-> *Software.* Most of the tool's code, tests and documentation were written with AI assistance. Every modeling choice that can change a result was raised to the author, decided by the author and logged with its reason (published as `docs/decisions.md` and `ASSUMPTIONS.md`). The tool itself uses no generative AI. Its only learned component is the Splink record-linkage model, and exhibit text is extracted without AI. [src: decisions.md line 44 "Don't build AI/ML into the tool beyond Splink"; line 102 "extract their text without AI"; memory: collaborative planning] [USER: confirm "most" vs. another word]
->
-> *Labeling.* The 206 entity-matching evaluation labels were made by the author alone, with model scores hidden. For the negative-control alarms, the author set six labeling rules. AI then drafted a label for each alarm owner under those rules, with a cited source and a one-line quote, and left owners no rule fit as unresolved. The author checked every drafted label against its citation. [USER: confirm once the check is finished.] [src: decision line 167 "user hand-labels …"; decisions 2026-11-30 rules 1–6 and "user checks every drafted label"]
->
-> [USER: paper text: say whether AI was used for drafting or editing prose, figures, or the literature search.]
-
----
-
-## Notes for you
-
-- The paper PDFs in the repo (Oct 11 and Nov 11) have no Limitations section yet, so I used the plain section names "Limitations" and "AI-use disclosure". Rename them to match your template.
-- Your course or venue may want the disclosure in a set place (acknowledgments vs. its own section). Check the 774 instructions.
-- If the double-counting fix or the date-aware C/P rule lands before Dec 7, shorten the matching paragraphs above.
+- Tool: Claude (Anthropic), via Claude Code. No other AI tools.
+- Ground-truth research: AI found candidate cases, primary documents and quotes. The author checked every ownership hop against its primary document. Hops without a primary quote became gaps.
+- Software: most of the code, tests and documentation were written with AI assistance. The author decided every modeling choice that can change a result; each is logged with its reason (`docs/decisions.md`, `ASSUMPTIONS.md`).
+- The tool itself uses no generative AI. Its only learned part is Splink; exhibit text is extracted without AI.
+- Labeling: the author made all 206 match labels alone, with scores hidden. For the alarms, the author set six rules, AI drafted each label with a cited source + quote, and the author checked every one against its citation.
+- Paper: AI made figures, proofread, and produced bullet notes; the author wrote the text.

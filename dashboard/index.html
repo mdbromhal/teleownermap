@@ -246,8 +246,8 @@ body.present .stat .v { font-size: 2.6rem; }
   </div>
 
   <section class="card" id="figures">
-    <h2>Diagrams</h2>
-    <p class="cap">From <code>results/figures/</code>. Regenerate with <code>python scripts/make_figures.py</code>.</p>
+    <h2>Figures</h2>
+    <p class="cap">From <code>results/figures/</code>. Regenerate diagrams with <code>python scripts/make_figures.py</code> and results figures with <code>python scripts/make_result_figures.py</code>.</p>
     <div class="figs" id="figs"></div>
   </section>
 
@@ -514,15 +514,22 @@ function renderFigures(meta) {
     if (!prev || f.path.endsWith(".svg")) byName.set(f.name, f);
   }
   const w = meta.watched || {};
-  const sources = (name) => [
-    name === "schema" ? ["src/teleownermap/schema.py"] : ["docs/architecture.md"],
-    ["scripts/make_figures.py"],
-  ].flat();
+  // Results figures are drawn from one results/ file each by make_result_figures.py.
+  const resultSources = {
+    dev_cases: "results/dev_cases.md", negative_controls: "results/negative_control_scores.md",
+    rmd_coverage: "results/rmd_coverage.md", planted: "results/planted.md",
+    match_precision: "results/match_eval.md",
+  };
+  const sources = (name) => resultSources[name]
+    ? [resultSources[name], "scripts/make_result_figures.py"]
+    : [name === "schema" ? "src/teleownermap/schema.py" : "docs/architecture.md",
+       "scripts/make_figures.py"];
   let html = "";
   for (const f of byName.values()) {
     const newer = sources(f.name).filter((src) => w[src] && w[src] > f.mtime + 1);
     const stale = newer.length ? `<span class="pill warn" title="${esc(newer.join(", "))} changed after this figure was made">possibly stale</span>` : "";
-    const fmt = f.path.endsWith(".png") ? ' <span class="pill" title="Rerun make_figures.py to get an SVG">PNG</span>' : "";
+    const script = resultSources[f.name] ? "make_result_figures.py" : "make_figures.py";
+    const fmt = f.path.endsWith(".png") ? ` <span class="pill" title="Rerun ${script} to get an SVG">PNG</span>` : "";
     const when = new Date(f.mtime * 1000);
     html += `<figure class="fig"><a class="img" href="${esc(f.path)}" target="_blank" rel="noopener"><img src="${esc(f.path)}?v=${f.mtime}" alt="${esc(f.name)} figure" loading="lazy"></a>`;
     html += `<figcaption><strong>${esc(f.name)}</strong>${stale}${fmt}<div class="meta">updated ${fmtDate(when, true)}${newer.length ? " · older than " + newer.map(esc).join(", ") : ""}</div></figcaption></figure>`;

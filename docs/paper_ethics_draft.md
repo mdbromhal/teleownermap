@@ -1,15 +1,35 @@
-# Draft: Ethics and data handling (for the paper)
+# Notes: Ethics and data handling
 
-**Draft for the user to edit (2026-11-30).** Each claim cites its source in `[src: …]`; delete the tags before pasting. `[USER: …]` marks things only you know. Model: the STIR/SHAKEN paper's Appendix A (`docs/related_work_stir_shaken.md`).
+Bullet notes to write from (2026-12-03). Model: STIR/SHAKEN paper's Appendix A (`docs/related_work_stir_shaken.md`). Sourced paragraph version: git commit 524d3f9. No IRB statement (decided 2026-12-03).
 
----
+**Data and contact**
+- Public records only: FCC license/ownership/transfer filings, RMD, NANPA assignments, GLEIF.
+- No one contacted; no interaction with the people or companies studied.
 
-**Ethics and data handling.** This work uses only public records: FCC license, ownership and transfer filings, the FCC Robocall Mitigation Database, NANPA numbering assignments, and the GLEIF registry. It involves no interaction with the people or companies studied, and no one was contacted. [USER: say whether IRB review was sought or judged unnecessary, if your course or venue asks.] [src: ASSUMPTIONS.md §1; advisor meeting 2026-11-23]
+**Protecting private individuals**
+- Filings name officers, directors, small owners and filing contacts; a name plus a location can be enough to find someone.
+- A person's street address, city, ZIP, phone, fax, email and an individual licensee's transmitter sites are stored only as keyed hashes (HMAC-SHA256), with a random per-installation key kept outside the DB.
+- The tool can say two parties share an address without showing it.
+- Race, ethnicity and sex fields are never stored, not even hashed.
+- Exhibit text (may hold unhashable addresses) is left out of exports by default.
+- Every address attached to a person is treated as possibly residential.
+- Search shows people only with state, country and filing roles.
 
-Public filings still name private individuals (officers, directors, small owners and filing contacts), and a name plus a location can be enough to find someone. The tool therefore stores a person's street address, city, ZIP code, phone, fax, email and an individual licensee's transmitter sites only as keyed hashes (HMAC-SHA256), with a random key per installation kept outside the database. It can report that two parties share an address without ever showing the address. It never stores race, ethnicity or sex fields, not even hashed. Exhibit text, which may contain unhashable addresses, is left out of exports by default. Every address attached to a person is treated as possibly residential. [src: ASSUMPTIONS.md §2; decisions on hashing] Search results show people only with their state and country and their filing roles. [src: decisions 2026-11-30, library search]
+**Collection**
+- Bulk downloads use an honest client label; any server refusal stops the download.
+- Per-company lookups on outside services are avoided (they leave a trail).
+- Every file is kept unchanged with its URL and SHA-256, so results can be checked against the exact data.
 
-Data was collected openly. Bulk files are downloaded under an honest client label, and any refusal from a server stops the download rather than being worked around. Per-company lookups that would leave a trail on outside services are avoided. [src: ASSUMPTIONS.md §1; decision on curl and the "teleownermap" label] Every downloaded file is kept unchanged with its URL and SHA-256 fingerprint, so results can be checked against the exact data version. [src: ASSUMPTIONS.md §1]
+**Evidence, not conclusions**
+- Each ownership link carries its source, legal status (stated / alleged / found / admitted / settled) and uncertainty range.
+- Matches are shown as "possible match, unverified", never merged.
+- "Shares contact details" = evidence of a relationship, never of ownership.
 
-The tool presents evidence rather than conclusions. Ownership is reported with its source, legal status (stated, alleged, found, admitted or settled finding) and uncertainty range. Record matches are shown as "possible match, unverified" rather than merged. "Shares contact details" is evidence of a relationship, never of ownership. [src: ASSUMPTIONS.md §3, §5; planted-structure decisions] We are aware of the dual-use risk: the method is public, so the people it studies can learn from it too. We judge that transparency outweighs this, because the underlying records are already public and the aim is accountability for concealed control of critical infrastructure. [src: ASSUMPTIONS.md intro and §6] [USER: keep or soften this judgment; it is yours to make.]
+**Dual use** (keep the judgment, decided 2026-12-03)
+- The method is public, so the people it studies can learn from it.
+- Judgment: transparency outweighs this, because the records are already public and the aim is accountability for hidden control of critical infrastructure.
 
-The ground-truth cases come from published court opinions, regulatory orders and company filings. Allegations are labeled as allegations, and cases that ended in acquittal are marked as such. [src: cases.md, e.g. the note on the Swedish acquittal; legal-status labels] [USER: confirm you want this sentence; it matters most for P10–P12.]
+**Ground-truth cases** (name both outcomes, decided 2026-12-03)
+- Taken from court opinions, regulatory orders and company filings.
+- Allegations are labeled as allegations (e.g. FCA hops that restate a relator's complaint).
+- Cases that ended without a finding are marked: the Swedish criminal trial ended in acquittal (secondary source); the King Street FCA case was dismissed on 2023-03-22 under the public-disclosure bar, never adjudicated.

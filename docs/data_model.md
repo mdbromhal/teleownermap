@@ -171,6 +171,33 @@ The whole GLEIF golden copy, one row per CSV row, so any company is searchable. 
 - `gleif_relationships`: child LEI, parent ID (an LEI, or another ID type), relationship type (directly/ultimately consolidated by, fund-managed by, sub-fund of, feeder to, international branch of), status, periods, the consolidation percentage when given, accounting standard, and registration status.
 - `gleif_exceptions`: reporting exceptions: why no parent is reported (natural persons, non-consolidating, no known person, no LEI, non-public, opt-out reasons), with any references.
 
+## NANP numbering (staging file until after 2026-12-07)
+NANPA's Central Office Code assignments ("Utilized" all-states file). Loaded by `python -m teleownermap.ingest nanp` into `data/nanp_staging.duckdb`, which has this same schema; the main database gets it after Dec 7 by rerunning the command with `--db`. The `number_blocks` DDL is kept in `schema.NANP_DDL` (run by `connect_nanp`) until then, so opening the main database never creates it.
+
+- One entity per OCN (`ocn:XXXX`, type company), identifier scheme `OCN`. Name as written in `nanp:name_as_written`; cleaned legal and DBA names as `name`; state and parenthetical tags in `nanp:name_note`; `nanp:name_flag` for "S/I/I" names and names possibly cut off at 50 characters. OCN MULT ("MULTIPLE OCN LISTING") is labeled `nanp_placeholder_name` and has no `name`.
+- OCNs with identical names as written: `relationships` rows of type `same_name_in_nanpa` (graph `none`, basis `inferred`), evidence only.
+- One record per file row.
+
+### `number_blocks`
+One row per central office code in a snapshot. An OCN names the code holder; thousands-blocks of pooled codes and ported numbers may be with other carriers and aren't here.
+
+| Column | Meaning |
+|---|---|
+| npa_nxx, npa, nxx | Code ("907-200"), area code, prefix |
+| state | State or territory |
+| ocn, entity_id | Code holder (both null for unavailable codes without an OCN) |
+| company_as_written | Name as NANPA writes it |
+| rate_center | NANPA's 10-character rate center |
+| effective_date | Future in-service date of a new code |
+| use | AS assigned, UA unavailable |
+| assign_date | Date assigned (only for codes assigned from 2001 on) |
+| initial_growth | I first code at a switch, G a later one |
+| pooled, in_service | Flags; null when blank |
+| source_id, record_id | Provenance |
+
+### `nanp_match_links`, `nanp_match_evidence` (staging file only)
+NANP-only Splink run (`python -m teleownermap.matching.nanp run`): OCN entity against FRN or GLEIF entity, top 5 per OCN, unverified. Same meaning as `match_links` / `match_evidence`, plus `source_b` (`frn` or `gleif`) and the cleaned names of the best-scoring pair; `entity_b` has no foreign key because the FRN/LEI entities live in the main database. Moved into `match_links` when the NANP import is merged.
+
 ## Computed on top (rebuildable)
 
 ### `evidence`

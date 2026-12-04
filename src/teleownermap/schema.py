@@ -340,3 +340,40 @@ def connect(
     con.execute(f"SET threads = {THREADS}")
     con.execute(DDL)
     return con
+
+
+# NANP number blocks (docs/data_model.md). Kept out of DDL until the NANP import is loaded
+# into the main database (after 2026-12-07): `connect()` runs DDL on every open, and the
+# main database is read-only for the parallel sessions until then. The NANP loader runs it.
+NANP_DDL = """
+-- One row per central office code (NPA-NXX, 10,000 numbers) in a NANPA snapshot. The OCN
+-- names the code holder; thousands-blocks of pooled codes and ported numbers may sit with
+-- other carriers and are not in this table.
+CREATE TABLE IF NOT EXISTS number_blocks (
+    npa_nxx            VARCHAR NOT NULL,
+    npa                VARCHAR NOT NULL,
+    nxx                VARCHAR NOT NULL,
+    state              VARCHAR,
+    ocn                VARCHAR,
+    entity_id          VARCHAR REFERENCES entities (entity_id),
+    company_as_written VARCHAR,
+    rate_center        VARCHAR,
+    effective_date     DATE,
+    use                VARCHAR,
+    assign_date        DATE,
+    initial_growth     VARCHAR,
+    pooled             BOOLEAN,
+    in_service         BOOLEAN,
+    source_id          VARCHAR NOT NULL REFERENCES sources (source_id),
+    record_id          VARCHAR NOT NULL REFERENCES records (record_id),
+    PRIMARY KEY (source_id, npa_nxx),
+    CHECK ((ocn IS NULL) = (entity_id IS NULL))
+);
+"""
+
+
+def connect_nanp(path: str | Path, *, low_memory: bool = False) -> duckdb.DuckDBPyConnection:
+    """`connect` plus the NANP tables."""
+    con = connect(path, low_memory=low_memory)
+    con.execute(NANP_DDL)
+    return con

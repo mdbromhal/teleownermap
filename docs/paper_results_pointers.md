@@ -96,4 +96,25 @@ Order used here: data → matching → dev cases → planted → negative contro
 
 ## 8. Held-out cases P1, P2, P10–P12
 
-- [OPEN: waits on Lane E's handoff (`results/case_study.md`, new held-out table).]
+Sources: `results/case_study.md`, `tab:heldout`, `tab:heldout-tool`. Held out: not used to shape any design choice.
+
+**Hand-built graphs, disclosed vs full** (`tab:heldout`; each case at its own date)
+- Snapshots: P1 2015-01-29 (Auction 97 close), P2 2008-03-18 (Auction 73 close), P10 2008-06-30, P11 2014-12-31, P12 2009-06-30.
+- Unknown and public shares identical in both views for every held-out licensee.
+- Other equity metrics identical for P1, P2, P11 and Uzdunrobita (P12); they widen in the full view for P10 (entropy 0 → 0–1.00 bits, hops 1 → 1–2) and Takilant/KolorIt (entropy up to 1.00 → 1.58 bits).
+- Otherwise the differences show in control, as in the dev cases.
+- P1 (Advantage Spectrum): 14.2% unknown, 75.8% public (TDS), entropy 1.13; full view brings U.S. Cellular closer (2 → 1 hops).
+- P2 (Carroll, Barat, King Street): wide ranges (unknown 0–100%); full view: U.S. Cellular 2 → 1 hops for all three.
+- P10 (Unitel): 100% unknown in both views; full view adds an Uzbek government official as controller.
+- P11 (Coscom): 94–100% unknown in both views; no controller found.
+- P12 (Uzdunrobita, Takilant, KolorIt): full view adds Government Official A (all three) and Executive 1 (Uzdunrobita, KolorIt) as controllers.
+- P10/P11 use only user-verified hops; links resting on unopened DOJ/SEC documents are gaps (unknown).
+- Full-view link status: alleged (P1, P2), admitted (P10, P12 DOJ), settled findings (P12 SEC).
+
+**Tool run on FCC bulk data alone, P1/P2** (`tab:heldout-tool`; snapshot 2026-10-25, no court documents loaded)
+- Scored as a checklist per licensee record (6 records; two are second FRNs).
+- (a) U.S. Cellular reached as owner: documented 4/6, unverified 5/6, named-upstream 5/6 (up to 90–100% through U.S. Cellular).
+- (b) Disclosed controller (Vail for P1, DiNardo for P2) shown: documented 2/6, named-upstream 4/6.
+- (c) DiNardo across the P2 partnerships: documented 1 of 4 records, named-upstream 3 of 4.
+- (d) Equity/control mismatch (controller has control, U.S. Cellular carries the equity): 2/6 in every view (Advantage Spectrum, King Street).
+- Caveat: present-day filings; Carroll and Barat were transferred to U.S. Cellular in 2012, so their filings now name U.S. Cellular as controller.

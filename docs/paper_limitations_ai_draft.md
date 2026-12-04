@@ -1,6 +1,6 @@
 # Notes: Limitations and AI-use disclosure
 
-Bullet notes to write from (2026-12-03). Numbers from `results/paper_tables.md`. Sourced paragraph version: git commit 524d3f9. `[OPEN: …]` = still waiting on something.
+Bullet notes to write from (2026-12-03). Numbers from `results/paper_tables.md`. Sourced paragraph version: git commit 524d3f9.
 
 ## Limitations
 
@@ -46,7 +46,8 @@ Bullet notes to write from (2026-12-03). Numbers from `results/paper_tables.md`.
 **Modeling choices**
 - Share ranges kept as ranges; an unstated share = 0–100%, so many metrics are bounds.
 - Unaccounted shares of listed companies are labeled "public shareholders", not hidden owners.
-- Listed-company flags verified at snapshot: DISH (P4), CITIC Telecom International and CITIC Limited (P9). [OPEN: P6 China Mobile Ltd, P7 China Telecom Corp Ltd, P8 China Unicom (HK) await `scripts/check_listing_quotes.py`]
+- Every listed-company flag is sourced and was checked by the author at its snapshot: DISH (P4), China Mobile Ltd (P6), China Telecom Corp Ltd (P7), China Unicom (HK) (P8), CITIC Telecom International and CITIC Ltd (P9).
+- P7: a 2021 6-K gives the parent ~62.70% vs the graph's 70.89% (PSI, ~2020); kept as a conflicting figure, graph unchanged.
 - Case graphs don't model owners above a listed company (e.g. the Ergens' ~52% of DISH).
 - One snapshot per case, so change over time (e.g. P9's 2008 CITIC transfer) is not measured.
 - Timing evidence is never scored; its comparison groups may contain shells.

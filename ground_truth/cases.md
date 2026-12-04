@@ -266,6 +266,10 @@ Compiled 2026-10-11 with AI assistance (Claude). Every hop has an unchecked `[ ]
 | 4 | CMCC | PRC government / SASAC | PRC | 100% direct | — | "The Chinese government holds a direct 100 percent ownership interest in China Mobile Communications Corporation." | p. 52 | [x] verified by user |
 | 5 | Intermediates between China Mobile International and China Mobile Ltd (e.g., BVI holding companies) | | | | | **UNSUPPORTED** | — | n/a: gap, no primary source yet (nothing to verify) |
 
+- **Publicly traded at the snapshot (2019-05-10), verified by user 2026-12-04** (check record: `ground_truth/publicly_traded_check.csv`, cm-1, cm-4 to cm-6, cm-10):
+  - **China Mobile Limited:** "Our shares were listed and commenced trading on the Hong Kong Stock Exchange on October 23, 1997 under the stock code “941”." and "Our ordinary shares are listed on the Hong Kong Stock Exchange, and our ADSs … are listed on the New York Stock Exchange." (2018 Form 20-F, Items 9 and 4, https://www.sec.gov/Archives/edgar/data/1117795/000119312519123895/d657194d20f.htm). "The Company was listed on the New York Stock Exchange (“NYSE”) and The Stock Exchange of Hong Kong Limited … on 22 October 1997 and 23 October 1997, respectively." (2018 annual report, HKEXnews 12 Apr 2019, PDF p. 8, https://www.hkexnews.hk/listedco/listconews/sehk/2019/0412/ltn20190412542.pdf). After the snapshot, the Aug 2019 6-K (Note 1, p. 17) still states both listings (https://www.sec.gov/Archives/edgar/data/1117795/000156459019032950/chl-6k_20190823.htm).
+  - Same annual report, PDF p. 8: CMCC "indirectly held approximately 72.72% … as of 31 December 2018. The remaining approximately 27.28% was held by public investors." Consistent with row 3 ("more than 70 percent"; diagram 73%); the graph is unchanged.
+
 ### P7. China Telecom (Americas) Corp. (CTA) — FCC 21-114 revocation (Oct. 2021)
 - **Licensee:** CTA (Delaware; Section 214 authority since 2002).
 - **Ultimate owner / controller:** SASAC / State Council.
@@ -278,6 +282,11 @@ Compiled 2026-10-11 with AI assistance (Claude). Every hop has an unchecked `[ ]
 | 2 | CTCL | China Telecommunications Corp. ("China Telecom") | PRC | 70.89% (diagram; PSI's source is the Executive Branch recommendation, which was not opened) | ~2020 | diagram label "70.89%"; fn. 423 cites "Executive Branch Recommendation re CTA, supra note 56, at 33" | p. 72 | [x] verified by user |
 | 3 | China Telecommunications Corp. | SASAC | PRC | control | — | "CTA is ultimately owned and controlled, through CTCL and China Telecom, by SASAC" | p. 71 | [x] verified by user |
 
+- **Publicly traded at the snapshot (2021-10-26), verified by user 2026-12-04** (check record: `ground_truth/publicly_traded_check.csv`, ct-1, ct-3 to ct-6, ct-8):
+  - **China Telecom Corporation Limited:** H shares listed on The Stock Exchange of Hong Kong (2020 Form 20-F cover page, https://www.sec.gov/Archives/edgar/data/1191255/000119312521135257/d38433d20f.htm; "(Stock Code: 728)", 2021 interim announcement, HKEXnews 10 Aug 2021, PDF p. 1, https://www1.hkexnews.hk/listedco/listconews/sehk/2021/0810/2021081000196.pdf). "The Company's H shares are traded on The Stock Exchange of Hong Kong Limited." (6-K, https://www.sec.gov/Archives/edgar/data/1191255/000119312521269568/d146700d6k.htm). "The Company was initially listed on the SEHK on November 15, 2002" and kept that listing for at least the 12 months before its Form 15F (Item 3.B, https://www.sec.gov/Archives/edgar/data/1191255/000119312522053356/d581724d15f12b.htm).
+  - NYSE ADSs (ticker CHA) were delisted on 18 May 2021, before the snapshot (2021 interim announcement, PDF p. 29), so at the snapshot the company was listed in Hong Kong only.
+- **Conflicting figures (keep all; graph unchanged, user decision 2026-12-04):** row 2's 70.89% (PSI, ~2020) vs "China Telecommunications Corporation is the Company's controlling shareholder and holds approximately 62.70% of the issued share capital of the Company" (6-K, section "Implications of Hong Kong Listing Rules and Shanghai Listing Rules", https://www.sec.gov/Archives/edgar/data/1191255/000119312521305510/d211800d6k.htm). The lower figure probably reflects dilution from the Aug 2021 Shanghai A-share listing. Check the 6-K's filing date against the 2021-10-26 snapshot.
+
 ### P8. China Unicom (Americas) Operations Ltd. (CUA) — FCC 22-9 revocation (adopted Jan. 27, 2022)
 - **Licensee:** CUA. Its state of incorporation is UNSUPPORTED.
 - **Ultimate owner / controller:** SASAC.
@@ -289,6 +298,11 @@ Compiled 2026-10-11 with AI assistance (Claude). Every hop has an unchecked `[ ]
 | 3 | China Unicom (HK) | China United Network Communications Group Co. Ltd., via unnamed intervening holding companies | PRC | "approximately 52.1 percent" | ~2020 | "Through multiple intervening holding companies, China Unicom owns approximately 52.1 percent of China Unicom Hong Kong." | p. 78 | [x] verified by user |
 | 4 | China Unicom Group | SASAC | PRC | "approximately 98 percent" | ~2020 | "SASAC currently owns approximately 98 percent of China Unicom." | p. 77 | [x] verified by user |
 | 5 | Names of the intervening holding companies in hop 3 | | | | | **UNSUPPORTED** | — | n/a: gap, no primary source yet (nothing to verify) |
+
+- **Publicly traded at the snapshot (2022-01-27), verified by user 2026-12-04** (check record: `ground_truth/publicly_traded_check.csv`, cu-1, cu-4 to cu-7, cu-4b):
+  - **China Unicom (Hong Kong) Limited:** "Our ordinary shares are listed and traded on the HKSE under the stock code “762.”" (2020 Form 20-F, Item 9, p. 86, https://www.sec.gov/Archives/edgar/data/1113866/000119312521124687/d53456d20f.htm). "The shares of the Company were listed on The Stock Exchange of Hong Kong Limited (“SEHK”) on 22 June 2000" (2021 interim report, HKEXnews 7 Sep 2021, PDF p. 20, https://www1.hkexnews.hk/listedco/listconews/sehk/2021/0907/2021090700474.pdf; Main Board, PDF p. 52). After the snapshot: "(Stock Code: 0762) 2021 ANNUAL RESULTS ANNOUNCEMENT" (HKEXnews 11 Mar 2022, PDF p. 1, https://www1.hkexnews.hk/listedco/listconews/sehk/2022/0311/2022031100323.pdf).
+  - NYSE ADSs delisted on 18 May 2021 (Form 25 filed 7 May 2021; interim report PDF p. 20), so at the snapshot the company was listed in Hong Kong only.
+  - Same report, PDF p. 49: "Unicom Group BVI holds 8,082,130,236 shares (representing 26.41% of the total issued shares) of the Company directly." This is one of the unnamed intervening holders in row 3 (≈52.1% in total); the graph is unchanged.
 
 ### P9. Pacific Networks Corp. / ComNet (USA) LLC — FCC 22-22 revocation (adopted Mar. 16, 2022)
 - **Licensees:** ComNet (USA) LLC (Delaware, formerly CM Tel (USA) LLC); Pacific Networks Corp.

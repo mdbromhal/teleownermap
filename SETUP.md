@@ -1,6 +1,6 @@
 # Setup guide
 
-The web app and the Docker setup are **not built yet**. For now, teleownermap runs as commands you type in a terminal. This guide walks through that, step by step: install (steps 1–4), load the data (step 5), match records (step 6), look things up (step 7) and rebuild the reports (step 8).
+This guide walks through teleownermap step by step: install (steps 1–4), load the data (step 5), match records (step 6), look things up in the terminal or the web app (step 7) and rebuild the reports (step 8). If you have Docker, step 10 replaces steps 3–6 with two commands.
 
 You type each command shown in a grey box into a terminal and press Enter. Lines that start with `#` are comments; you don't need to type them.
 
@@ -215,6 +215,15 @@ python -m teleownermap.api ownership frn:0023917453 2026-10-25
 - `ownership` shows who owns and controls an entity on a date, in three views side by side (documented; plus unverified matches; plus Form 602 named upstream parties), each owner with a lower and upper probability.
 
 Contact details and hash values are never shown. The README has the same lookups from Python.
+
+**In your browser (web app).** The same searches, plus an ownership graph you can click through to each link's source record. Install the web extra once, then start it:
+
+```
+pip install -e ".[web]"
+python webapp/app.py
+```
+
+It prints a line like `Open http://localhost:8770/?token=...`. Open that link in your browser. The token changes each time the app starts and every page needs it, so keep the link private. The app answers only on this computer, reads the database without changing it, and can't start while a load or matching run (steps 5–6) is using the database. Press Ctrl+C to stop it. Options: `--port 8771` for another port, `--db PATH` for another database file. With Docker, step 10 starts it for you.
 
 **Who holds a phone number?** After loading and matching NANP (steps 5c and 6), look up any U.S. phone number (or just its area code and prefix):
 

@@ -96,7 +96,7 @@ This tool presents evidence; it does not draw conclusions. Its method is public,
 ### Unknown owner
 
 - **Each company's unaccounted share goes to its own "unknown owner"**; for publicly traded companies it is labeled "public shareholders."
-  Why: dispersed public ownership isn't concealment. Some publicly-traded flags in the case graphs are still unsourced. **(open)**
+  Why: dispersed public ownership isn't concealment. Every publicly-traded flag in the case graphs (P4, P6–P9) is sourced and was checked by the user against its filing (`ground_truth/publicly_traded_check.csv`).
 - **Each unknown owner counts as a separate endpoint in entropy**, and entropy over known owners only is also reported.
   Why: several unknowns might be the same hidden party.
 - **A licensee with no ownership filing is shown as "no ownership filing found,"** not as unaccounted ownership.

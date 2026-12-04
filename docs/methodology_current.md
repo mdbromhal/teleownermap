@@ -15,7 +15,7 @@ A reference to the method as it stands (2026-12-04), organized by topic. For the
 - Hand-built: 69 links, one per source statement, each tied to a `cases.md` row.
 - One snapshot date per case (from FCC order adoption dates where available).
 - Two views: *disclosed* (what the licensee's own filings state) vs *full* (all verified links, alleged and found included).
-- Publicly-traded flags sourced and checked for DISH (P4) and CITIC Telecom Int'l / CITIC Ltd (P9).
+- Publicly-traded flags sourced and checked by the author for every listed company: DISH (P4), China Mobile Ltd (P6), China Telecom Corp Ltd (P7), China Unicom HK (P8), CITIC Telecom Int'l / CITIC Ltd (P9) (`ground_truth/publicly_traded_check.csv`).
 
 **Negative controls** (`ground_truth/negative_control*.csv`)
 - 17 legitimate carriers; TDS dropped (overlaps P1/P2).

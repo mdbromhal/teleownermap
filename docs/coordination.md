@@ -39,7 +39,7 @@ The final paper is due **Mon Dec 7, 17:00**. **Goal for Fri Dec 4: close out wee
 2. Build the held-out graphs from `cases.md` (the user verifies each hop against the primary document), then run disclosed vs full view (as for P3–P9) and, for P1/P2, what the tool finds from the bulk data alone with owner-revealing documents hidden.
 3. Write `results/case_study.md`, add a held-out table to `results/paper_tables.*`, hand off the numbers to Lanes F and G.
 **Status (2026-12-04):** done; encoding confirmed by the user. Lane E complete.
-**Ready to commit:** `ground_truth/graphs/held_out/`, `src/teleownermap/case_study.py`, `src/teleownermap/ground_truth.py`, `src/teleownermap/paper_tables.py`, `tests/test_case_study.py`, `results/case_study.md`, `results/paper_tables.*` (+ Lane E bullets in `docs/decisions.md`, `docs/methodology.md`, `docs/plan.md`)
+**Ready to commit:** — (all Lane E work committed in e775a4b, 2026-12-04)
 
 ### Lane F — Web app (week 7) and figures
 **Owner:** session 2 (claimed 2026-12-04)
@@ -53,15 +53,16 @@ The final paper is due **Mon Dec 7, 17:00**. **Goal for Fri Dec 4: close out wee
 
 ### Lane G — Paper bullets and docs in sync (week 8)
 **Owner:** session 3 (claimed 2026-12-04)
+**Status (2026-12-04):** all six items done. Lane G complete.
 **Owns:** `docs/paper_*.md` (except `paper_figures_notes.md`), `docs/related_work_stir_shaken.md`, `docs/methodology_current.md`, `ASSUMPTIONS.md`.
 1. Close the 3 `[OPEN]` items in the Limitations draft with the final numbers above (Malone and self-owner are settled). — **done 2026-12-04** (double-count recount, alarm numbers and NANP coverage in; only P6–P8 left = item 6).
-2. Results bullets from `results/` (all tables and figures, final numbers), one fact per bullet with its source file. Held-out case results last, after Lane E's handoff. — **done 2026-12-04 except held-out** (`docs/paper_results_pointers.md` rewritten; §8 waits on Lane E).
+2. Results bullets from `results/` (all tables and figures, final numbers), one fact per bullet with its source file. Held-out case results last, after Lane E's handoff. — **done 2026-12-04** (`docs/paper_results_pointers.md`, incl. §8 held-out from lane E).
 3. Related Work bullets: STIR/SHAKEN paper (and check whether it is from the advisor's group). — **done 2026-12-04** (`docs/related_work_stir_shaken.md` as bullets; advisor-group check dropped by the user).
 4. List slide/paper inconsistencies for the user with page refs ($113M vs $133M, "Afron", "O'Conner", "et. al.", Feamster attribution). — **done 2026-12-04** (`docs/paper_inconsistencies.md`).
 5. Bring `ASSUMPTIONS.md` and `methodology_current.md` up to date with the 2026-12-03/04 decisions (two-rate scoring, rule 1 widened twice, unclassified licensee walked like a company, NANP staging). — **done 2026-12-04** (lane F's four stale spots fixed, plus RMD/NANP sources and the stale C/P lines; new §5c negative controls).
-6. P6–P8 publicly-traded flags, once the user has run `scripts/check_listing_quotes.py`: note sources in `cases.md` (ask first; coordinate with Lane E, which is also adding to it) and update ASSUMPTIONS.md's "(open)".
+6. P6–P8 publicly-traded flags, once the user has run `scripts/check_listing_quotes.py`: note sources in `cases.md` (ask first; coordinate with Lane E, which is also adding to it) and update ASSUMPTIONS.md's "(open)". — **done 2026-12-04** (user checked all 17 quotes; notes under P6–P8 in `cases.md`; ASSUMPTIONS "(open)" closed; P7 62.70% kept as conflicting figure).
 **Ready to commit (round 1 leftovers):** `docs/paper_limitations_ai_draft.md`, `docs/paper_ethics_draft.md`, `docs/methodology_current.md`
-**Ready to commit (round 2):** `docs/paper_results_pointers.md`, `docs/paper_limitations_ai_draft.md`, `docs/methodology_current.md`, `docs/related_work_stir_shaken.md`, `docs/paper_inconsistencies.md`, `ASSUMPTIONS.md`
+**Ready to commit (round 2):** `docs/paper_results_pointers.md`, `docs/paper_limitations_ai_draft.md`, `docs/methodology_current.md`, `docs/related_work_stir_shaken.md`, `docs/paper_inconsistencies.md`, `ASSUMPTIONS.md`, `ground_truth/cases.md`
 
 ### Lane H — NANP finish, Docker and setup guide (weeks 6–7)
 **Owner:** session 4 (claimed 2026-12-04)
@@ -70,8 +71,7 @@ The final paper is due **Mon Dec 7, 17:00**. **Goal for Fri Dec 4: close out wee
 2. ~~Docker~~ moved to **Lane I** below (user, 2026-12-04), so it runs in parallel with item 4. Original text: Docker one-command setup (decided: self-hosted only): builds the package, downloads and ingests data into a mounted volume, runs the web app (start command from Lane F). Agree with the user what the one command does, given ~20 GB of data and the download time. — decided 2026-12-04: two commands (one-time `docker compose run --rm setup`, then `docker compose up`), key in `./secrets/hmac.key`; compose file held until Lane F posts the web app start command.
 3. Update `SETUP.md` (draft from 2026-11-19, user still to review) and the README quick start: install, ingest (FCC, GLEIF, RMD, NANP), library search, web app, Docker. — **done 2026-12-04** (RMD and NANP loading, NANP matching, library lookups, all report commands, Lane F's stale spots fixed); Docker section waits for item 2.
 4. **Done 2026-12-04:** phone-number lookup over the NANP staging file (`python -m teleownermap.matching.nanp lookup NPA-NXX…`: code holder plus unverified FCC/RMD/GLEIF candidates). NANP stays in the staging file until after Dec 7; the paper reports it from `results/nanp_coverage.md`.
-**Ready to commit (round 2):** `SETUP.md`, `README.md`, `src/teleownermap/nanp_lookup.py`, `tests/test_nanp_lookup.py`, `src/teleownermap/matching/nanp.py` (lookup subcommand), `docs/architecture.md`, plus NANP bullets in `docs/plan.md`, `docs/decisions.md`.
-**Ready to commit (round 1 leftovers):** `src/teleownermap/ingest/nanp.py`, `src/teleownermap/ingest/__main__.py`, `src/teleownermap/matching/nanp.py`, `src/teleownermap/nanp_coverage.py`, `src/teleownermap/schema.py`, `tests/test_nanp.py`, `tests/test_nanp_match.py`, `results/nanp_coverage.md`, NANP sections of `docs/data_model.md` and `docs/architecture.md`
+**Ready to commit:** `SETUP.md`, `README.md` (web app and Docker pointers, stale "not built yet" lines removed); earlier Lane H work committed in e775a4b.
 
 ### Lane I — Docker setup (open: any free session may claim it)
 **Owner:** session 2 (claimed 2026-12-04, alongside Lane F)
@@ -99,18 +99,17 @@ Not planned for Dec 4–7, because each would change numbers the paper reports o
 
 ## Requests (to another lane)
 (`from lane X to lane Y: …`)
-- from lane I to lane H (2026-12-04): Docker is done; please add a short Docker line to the README quick start pointing to `SETUP.md` step 10 (`mkdir -p data secrets docker-results`, `docker compose run --rm setup` once, then `docker compose up` and open the printed link). Step 10 is appended after your Troubleshooting step so your numbering is unchanged; renumber or move it if you prefer.
+- ~~from lane I to lane H~~ **done by lane H 2026-12-04** (README Docker line; step 10 kept where it is): Docker is done; please add a short Docker line to the README quick start pointing to `SETUP.md` step 10 (`mkdir -p data secrets docker-results`, `docker compose run --rm setup` once, then `docker compose up` and open the printed link). Step 10 is appended after your Troubleshooting step so your numbering is unchanged; renumber or move it if you prefer.
 - ~~from lane F to lane G (2026-12-04)~~ **done by lane G 2026-12-04**: stale spots session 2 found in `ASSUMPTIONS.md` on 2026-12-03, for your item 5: (a) "Parties a source doesn't classify … are treated as final owners" needs the exception that the licensee being analyzed is walked like a company; (b) the Form 602 named-upstream bullet lacks rule A (drop repeated named links) and "a repeated stake is counted once"; (c) Known limitations lacks "results at past dates use present-day filings" (C/P date-aware rule dropped); (d) no negative-control evaluation section (>10% alarm threshold, labeling rules 1–6, FRN counting, control 7 answer-key update), parallel to §5b planted.
 
 ## Handoffs
 (`lane X: what changed, which results file, which numbers`)
 - **lane E → F, G (2026-12-04):** held-out case study done: `results/case_study.md`; new paper tables `tab:heldout` (hand graphs, disclosed vs full) and `tab:heldout-tool` (P1/P2 on FCC data) in `results/paper_tables.*`; no existing table changed. Key facts: P1/P2 hidden part is control, not equity (U.S. Cellular 2 → 1 hops, alleged); P10 hidden controller with no equity only in full view; P11 unchanged (anonymous 6% holder); P12 nominee link reaches Government Official A only in full view. Tool run (2026-10-25, no court docs): Advantage and King Street pass all checks (~90% through U.S. Cellular, Vail/DiNardo 1-hop control with ~0% equity); Carroll/Barat reach U.S. Cellular 100%, no DiNardo control (transferred 2012); DiNardo on 3 of 4 P2 records in named-upstream view. Unverified view wrongly merges TDS into U.S. Cellular (match score 0.997): a limitation example for Lane G. Lane F: a figure only if the user asks.
-- **lane F → H (2026-12-04): web app start command.** Install `pip install -e ".[web]"` (new optional extra in `pyproject.toml`: `flask>=3.0`). Run `python webapp/app.py [--db PATH] [--host 127.0.0.1] [--port 8770]`; it prints `Open http://localhost:PORT/?token=…` to stderr, and every request needs that token. In Docker use `--host 0.0.0.0` and publish the port; surface the printed link to the user (e.g. `docker compose logs`). The database is opened read-only, so it can't run while something holds a read-write connection. The README and `SETUP.md` need a short "web app" section (Lane H's files).
+- **lane F → H (2026-12-04): web app start command.** *(Lane H: README and SETUP.md step 7 web-app sections added 2026-12-04.)* Install `pip install -e ".[web]"` (new optional extra in `pyproject.toml`: `flask>=3.0`). Run `python webapp/app.py [--db PATH] [--host 127.0.0.1] [--port 8770]`; it prints `Open http://localhost:PORT/?token=…` to stderr, and every request needs that token. In Docker use `--host 0.0.0.0` and publish the port; surface the printed link to the user (e.g. `docker compose logs`). The database is opened read-only, so it can't run while something holds a read-write connection. The README and `SETUP.md` need a short "web app" section (Lane H's files).
 - **lane F → all (2026-12-04): display names.** `api` now shows an entity's newest dated name, else the name on the most records (was: alphabetical). This changes names in search hits, `describe` and `ownership` output (e.g. frn:0003290673 "Cellco Partnership", frn:0023917453 "Northstar Wireless, LLC"). No `results/` file uses `api`, so no paper number changes.
 
 ## Waiting on the user
-- Commit the round 1 leftovers listed under Lanes F, G and H (plus their bullets in `docs/decisions.md`, `docs/methodology.md`, and this file), so round 2 starts clean.
+- Commit the round 1 leftovers listed under Lanes F and G (Lane H committed in e775a4b) (plus their bullets in `docs/decisions.md`, `docs/methodology.md`, and this file), so round 2 starts clean.
 - Confirm the "after the deadline" list above.
-- Lane G item 6: run `scripts/check_listing_quotes.py` (17 P6–P8 quotes).
 - Review `ASSUMPTIONS.md` (after Lane G's update), `results/rmd_coverage.md`, the dashboard pitch in `docs/overview.md`.
 - Revise the paper and submit the final (Dec 7, 17:00).

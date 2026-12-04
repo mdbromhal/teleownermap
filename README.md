@@ -25,7 +25,11 @@ python -m teleownermap.api ownership frn:0023917453 2026-10-25
 python -m teleownermap.matching.nanp lookup "(907) 200-1234"   # who holds this number block
 ```
 
-Reports in `results/` are rebuilt with the commands in SETUP.md step 8. The web app and a Docker setup are not built yet.
+Reports in `results/` are rebuilt with the commands in SETUP.md step 8.
+
+**Web app:** `pip install -e ".[web]"`, then `python webapp/app.py` and open the link it prints (local only, read-only; SETUP.md step 7).
+
+**Docker** (instead of installing Python): `mkdir -p data secrets docker-results`, then `docker compose run --rm setup` once (downloads and loads everything; takes hours), then `docker compose up` and open the link it prints. See SETUP.md step 10.
 
 ## Usage
 

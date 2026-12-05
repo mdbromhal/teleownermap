@@ -142,3 +142,26 @@ def test_bad_numeric_parameters_get_a_json_400(client):
         r = client.get(url)
         assert r.status_code == 400 and "must be a number" in r.get_json()["error"]
     assert client.get("/api/search?q=northstar&limit=-5").status_code == 200  # clamped to 1
+
+
+def test_reviews_off_by_default(client):
+    client.get(f"/?token={TOKEN}")
+    assert client.get("/api/info").get_json()["reviews"] is False
+    r = client.post("/api/review", json={"match_id": "m1", "status": "confirmed"})
+    assert r.status_code == 403
+
+
+def test_reviews_on_records_and_updates_labels():
+    c = webapp.create_app(token=TOKEN, con=build(connect()), reviews=True).test_client()
+    assert c.post("/api/review", json={"match_id": "m1", "status": "confirmed"}).status_code == 403
+    c.get(f"/?token={TOKEN}")
+    assert c.get("/api/info").get_json()["reviews"] is True
+    d = c.get("/api/entity/frn:0000000001").get_json()
+    assert d["candidates"][0]["match_id"] == "m1"
+    assert c.post("/api/review", data="match_id=m1&status=confirmed").status_code == 400
+    assert c.post("/api/review", json={"match_id": "m1", "status": "maybe"}).status_code == 400
+    assert c.post("/api/review", json={"match_id": "nope", "status": "rejected"}).status_code == 404
+    r = c.post("/api/review", json={"match_id": "m1", "status": "rejected", "note": "different"})
+    assert r.status_code == 200 and r.get_json()["status"] == "rejected"
+    d = c.get("/api/entity/frn:0000000001").get_json()
+    assert d["candidates"][0]["label"] == "rejected by user"

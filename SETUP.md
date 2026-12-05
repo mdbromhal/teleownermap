@@ -235,6 +235,15 @@ python webapp/app.py
 
 It prints a line like `Open http://localhost:8770/?token=...`. Open that link in your browser. The token changes each time the app starts and every page needs it, so keep the link private. The app answers only on this computer, reads the database without changing it, and can't start while a load or matching run (steps 5–6) is using the database. Press Ctrl+C to stop it. Options: `--port 8771` for another port, `--db PATH` for another database file. With Docker, step 10 starts it for you.
 
+**Confirm or reject matches.** Each entity's "Possibly the same" list shows the records the tool thinks may be the same company or person, never merged. To record your own judgment, start the app with `--reviews`. Each candidate then gets Confirm, Reject and Unsure buttons. A confirmed match counts in the documented view; a rejected one is left out of the unverified view; Unsure puts it back to unreviewed. Decisions are only ever added (the newest wins), and they are not encrypted, so keep personal details out of the notes. With `--reviews` the app opens the database read-write, so nothing else can use it at the same time, and any report you rerun afterwards includes your decisions. The same from the terminal:
+
+```
+python -m teleownermap.review confirm MATCH_ID --note "same LEI in the exhibit"
+python -m teleownermap.review reject MATCH_ID
+python -m teleownermap.review list          # current decisions (--all for every one)
+python -m teleownermap.review export audit.csv   # every decision, oldest first
+```
+
 **Who holds a phone number?** After loading and matching NANP (steps 5c and 6), look up any U.S. phone number (or just its area code and prefix):
 
 ```

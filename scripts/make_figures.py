@@ -7,8 +7,9 @@ to results/figures/.
   (src/teleownermap/schema.py, including the NANP table in the merge variants' databases),
   so the figure can't drift from the code. Only the layer
   grouping and box positions are set here; a table missing from LAYOUT is an error.
-- architecture: the pipeline from docs/architecture.md, with each stage's built/planned
-  status set by hand in STAGES. Update it as stages get built.
+- architecture and pipeline: the layers from docs/architecture.md, text set by hand in
+  STAGES and PIPELINE (every stage built as of 2026-12-05; STATUS_STYLE keeps the
+  partial/planned box styles in case a stage is added before it's built).
 """
 
 from __future__ import annotations
@@ -323,7 +324,6 @@ STATUS_STYLE = {
     "partial": {"fc": "#eef5ee", "ls": "-"},
     "planned": {"fc": "white", "ls": (0, (4, 2))},
 }
-STATUS_LABEL = {"built": "Built", "partial": "Partly built", "planned": "Planned"}
 
 # (stage, what it does, where it lives in the repo, status), top to bottom.
 STAGES = [
@@ -347,9 +347,9 @@ STAGES = [
     ),
     (
         "4  Computed layer",
-        "Splink matching, shared contacts, FRN name conflicts, timing; inferred links planned",
+        "Splink matching, shared contacts, FRN name conflicts, timing evidence",
         "matching/, metrics/timing.py",
-        "partial",
+        "built",
     ),
     (
         "5  Metrics",
@@ -359,15 +359,15 @@ STAGES = [
     ),
     (
         "6  Outputs",
-        "Reports, paper tables and figures, library API, phone-number lookup, local web app",
-        "results/, api.py, webapp/",
+        "Reports, paper tables and figures, library API, local web app, phone lookup (CLI)",
+        "results/, api.py, webapp/, nanp_lookup.py",
         "built",
     ),
     (
         "7  User review",
-        "Append-only, encrypted match decisions; audit-trail export",
-        "reviews table in schema.py",
-        "planned",
+        "Confirm / reject / unsure matches (CLI or web app); append-only; CSV audit trail",
+        "review.py, reviews table, webapp --reviews",
+        "built",
     ),
 ]
 
@@ -411,17 +411,6 @@ def architecture_figure() -> plt.Figure:
             weight="bold",
             fontsize=7.5,
             color=INK,
-            zorder=5,
-        )
-        ax.text(
-            x0 + w - 0.1,
-            y0 + h - 0.12,
-            STATUS_LABEL[status],
-            ha="right",
-            va="top",
-            fontsize=5.5,
-            color=MUTED,
-            style="italic",
             zorder=5,
         )
         ax.text(x0 + 0.1, y0 + 0.27, what, ha="left", va="center", color=INK, zorder=5)
@@ -499,14 +488,6 @@ def architecture_figure() -> plt.Figure:
         "-",
     )
 
-    # Legend.
-    lx, ly = 5.15, 5.95
-    ax.text(lx, ly, "Status", ha="left", va="top", weight="bold", color=MUTED, fontsize=7)
-    for i, status in enumerate(STATUS_STYLE):
-        y = ly - 0.3 - i * 0.24
-        _stage_box(ax, lx, y - 0.08, 0.3, 0.16, status)
-        ax.text(lx + 0.4, y, STATUS_LABEL[status], ha="left", va="center", color=INK)
-
     # Engineering strip.
     ax.add_patch(
         FancyBboxPatch(
@@ -557,10 +538,9 @@ PIPELINE = [
     ),
     (
         "Match and infer",
-        "Splink 'possibly same' links, shared contacts, name conflicts, timing; "
-        "inferred links planned",
+        "Splink 'possibly same' links, shared contacts, name conflicts, timing",
         "explained candidate links",
-        "partial",
+        "built",
     ),
     (
         "Measure",
@@ -684,9 +664,9 @@ def pipeline_figure() -> plt.Figure:
         )
     )
 
-    # User review loop (planned): decisions on matches feed back into matching.
+    # User review loop: decisions on matches feed back into matching.
     rx, rw, ry, rh = centre_x(4) - 0.95, 1.9, 0.12, 0.5
-    _stage_box(ax, rx, ry, rw, rh, "planned")
+    _stage_box(ax, rx, ry, rw, rh, "built")
     ax.text(
         rx + rw / 2,
         ry + rh - 0.08,
@@ -701,7 +681,7 @@ def pipeline_figure() -> plt.Figure:
     ax.text(
         rx + rw / 2,
         ry + 0.07,
-        "confirm or reject matches; audit trail",
+        "confirm / reject matches; audit trail",
         ha="center",
         va="bottom",
         fontsize=5.6,
@@ -725,17 +705,9 @@ def pipeline_figure() -> plt.Figure:
                 arrowstyle="-|>,head_length=3,head_width=1.6",
                 color=ARROW,
                 lw=0.7,
-                linestyle=(0, (4, 2)),
                 zorder=2,
             )
         )
-
-    # Status key, top right.
-    kx, ky = 4.75, 2.75
-    for i, status in enumerate(STATUS_STYLE):
-        x = kx + i * 0.9
-        _stage_box(ax, x, ky - 0.07, 0.24, 0.14, status)
-        ax.text(x + 0.3, ky, STATUS_LABEL[status], ha="left", va="center", fontsize=5.8, color=INK)
     return fig
 
 

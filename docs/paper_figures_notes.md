@@ -1,6 +1,6 @@
 # Figure caption notes (Lane B)
 
-Notes for writing the captions of the six results figures. Each figure is in `results/figures/<name>.pdf` and is made by `python scripts/make_result_figures.py` from the results file named below. Numbers are as of 2026-12-03 19:22 (Lane A's final rerun). If a results file changes, rerun the script and recheck the numbers here.
+Notes for writing the captions of the seven results figures and the three system figures. Each figure is in `results/figures/<name>.pdf`. Results figures are made by `python scripts/make_result_figures.py` from the results file named below; system figures by `python scripts/make_figures.py`. Numbers as of 2026-12-05 (all results figures regenerate identically from `results/`). If a results file changes, rerun the script and recheck the numbers here.
 
 ## `dev_cases`: development cases P3–P9
 
@@ -41,7 +41,7 @@ Notes for writing the captions of the six results figures. Each figure is in `re
 ## `match_precision`: entity matching
 
 - Source: `results/merged_b/match_eval.md` when present (the paper leads with variant B, 2026-12-04), else `results/match_eval.md`. B's numbers: the 206 November hand-labeled pairs (one labeler) re-placed by B's own scores, 202 still stored, so indicative (the axis label says so); B's org ↔ org FCC 100% (43 labeled), org ↔ GLEIF 97%, person 84%; below 0.9: 94%, 85%, 41%. The current-version numbers below stay in `tab:merge` and fig. `merge`.
-- Left: precision of rank-1 matches at score ≥ 0.9 (org ↔ org FCC 100%, org ↔ GLEIF 97%, person ↔ person 84%). Right: share of stored candidates below 0.9 that are the same entity (92%, 87%, 41%).
+- Left: precision of rank-1 matches at score ≥ 0.9 (org ↔ org FCC 100%, org ↔ GLEIF 97%, person ↔ person 84%). Right: share of stored candidates below 0.9 that are the same entity (B: 94%, 85%, 41%; current version: 92%, 87%, 41%).
 - Intervals are 95% Wilson intervals on the effective sample size, with strata weighted by their share of stored links.
 - The right panel is why the 0.9 threshold is conservative: most company candidates below it are still the same entity.
 - Recall is only relative to stored candidates. Pairs that no blocking rule proposed were never scored.
@@ -55,3 +55,19 @@ Notes for writing the captions of the six results figures. Each figure is in `re
 - Right: precision from 30 hand labels each, one labeler, 95% Wilson intervals: NANP 30/30 = 100% (89–100%), sampled per OCN; RMD 26/30 = 87% (70–95%), sample pooled over all providers, not only new ones. The RMD exact-name count has no precision ("not measured"): same name, not verified to be the same company.
 - RMD links use the saved November models without retraining. All 4 wrong RMD links are FCC links; 3 are related companies (parent/subsidiary, "I" vs "II", sold and renamed).
 - Most exact-name RMD pairs score below 0.9, which is why the exact-name bar is far longer than the 0.9 bar; whether a lower threshold would work is future work.
+
+## `merge`: current vs merge variants A and B
+
+- Source: `results/merged_*/paper_tables.md` via `results/merged_vs_current.md` (`tab:merge`).
+- Left: links at score ≥ 0.9 per version. FCC company ↔ FCC company 7,182 / 7,182 / 7,907; FCC company ↔ GLEIF 2,563 / 2,563 / 2,575 (current / A / B).
+- Right: precision with 95% Wilson intervals, the same in all three (100% and 97%); B's re-places the November labels by B's scores, so it is indicative.
+- Current = main database (NANP and the NANP/RMD links in staging files); A = staging links loaded, no retraining; B = NANP loaded and all models retrained with the RMD and NANP names. The paper leads with B.
+- People (223 links in all three) aren't shown.
+- Main point: retraining (B) adds ~725 FCC company links at the same precision; loading links alone (A) changes nothing at ≥ 0.9.
+
+## System figures (`scripts/make_figures.py`; no numbers)
+
+- **`architecture`**: the seven layers of `docs/architecture.md` (Sources → Raw records → Statements → Computed layer → Metrics → Outputs → User review), each with the code that implements it; side inputs: hand-built case graphs (into Statements) and evaluation answer keys (into Outputs); engineering strip (Python, DuckDB, Splink, NumPy, SciPy, Flask, Docker, pytest, ruff in CI, AGPL-3.0). Every layer is built (2026-12-05). Phone lookup is command line only.
+- **`pipeline`**: the same stages as data flow (Collect → Extract → Record statements → Match and infer → Measure → Present), with what each produces, and the user-review loop (confirm / reject matches feeds back into matching). "Infer" = timing and shared-contact evidence; no inferred ownership links are created.
+- **`schema`**: every database table with primary and foreign keys, read from `schema.py`, grouped in bands: Provenance (with GLEIF staging nested inside), What sources say, Computed on top (rebuildable), User and reproducibility.
+- Text and stage boxes are set by hand in the script; the schema is generated from the code.

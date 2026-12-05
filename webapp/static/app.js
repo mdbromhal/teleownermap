@@ -15,7 +15,7 @@ const EDGE_TEXT = {
   equity: "owns", control: "controls", nominee: "nominee for", unverified: "possible match, unverified",
   modeled: "modeled (named upstream)", unknown: "unaccounted", public: "public shareholders",
 };
-let state = { entityId: null, data: null, view: "documented", cy: null };
+let state = { entityId: null, data: null, view: "documented", cy: null, reviews: false };
 
 // The token arrives once in the URL; the server keeps it in a cookie. Remove it from the
 // address bar so it isn't bookmarked or shared by accident.
@@ -35,6 +35,16 @@ function rng(r, f = pct) {
 }
 async function getJSON(url) {
   const r = await fetch(url, { credentials: "same-origin" });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error || `HTTP ${r.status}`);
+  return body;
+}
+
+async function postJSON(url, data) {
+  const r = await fetch(url, {
+    method: "POST", credentials: "same-origin",
+    headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
+  });
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(body.error || `HTTP ${r.status}`);
   return body;
@@ -100,12 +110,35 @@ async function openEntity(id) {
     if (d.candidates.length) {
       body.append(el("h3", "Possibly the same (never merged)"));
       const ul = el("ul");
-      for (const c of d.candidates) ul.append(el("li", `${c.other_name} [${c.other_id}] score ${c.score.toFixed(3)}: ${c.label}`));
+      for (const c of d.candidates) {
+        const li = el("li", `${c.other_name} [${c.other_id}] score ${c.score.toFixed(3)}: ${c.label}`);
+        if (state.reviews && c.match_id) li.append(reviewButtons(c));
+        ul.append(li);
+      }
       body.append(ul);
+      if (state.reviews) body.append(el("p", "Confirm / reject are saved (append-only) and change the documented and unverified views; unsure puts a match back to unreviewed.", "meta"));
     }
   } catch (e) { $("entName").textContent = `Could not load ${id}: ${e.message}`; return; }
   $("owners").hidden = false;
   runOwnership();
+}
+
+function reviewButtons(c) {
+  const span = el("span", null, "review");
+  for (const [status, label] of [["confirmed", "Confirm"], ["rejected", "Reject"], ["unsure", "Unsure"]]) {
+    const b = el("button", label);
+    b.type = "button";
+    b.addEventListener("click", async () => {
+      const note = status === "unsure" ? null : prompt(`${label} this match? Optional note (no personal details):`, "");
+      if (note === null && status !== "unsure") return; // cancelled
+      try {
+        await postJSON("/api/review", { match_id: c.match_id, status, note: note || null });
+        openEntity(state.entityId);
+      } catch (e) { alert(`Could not save: ${e.message}`); }
+    });
+    span.append(" ", b);
+  }
+  return span;
 }
 
 // --- Ownership --------------------------------------------------------------------------------
@@ -328,6 +361,7 @@ function showNode(n) {
 // --- Start ------------------------------------------------------------------------------------
 // A link like #entity=frn:0023917453&date=2026-10-25 opens that entity directly.
 getJSON("/api/info").then((info) => {
+  state.reviews = !!info.reviews;
   const h = new URLSearchParams(location.hash.slice(1));
   $("date").value = /^\d{4}-\d{2}-\d{2}$/.test(h.get("date") || "") ? h.get("date") : info.default_snapshot;
   if (VIEWS.some(([k]) => k === h.get("view"))) state.view = h.get("view");

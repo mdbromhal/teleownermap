@@ -188,6 +188,7 @@ A reference to the method as it stands (2026-12-05), organized by topic. For the
 - Library API (`teleownermap.api`): `find_entity`, `find_person`, `describe`, `ownership(entity_id, snapshot)`; read-only.
 - Phone-number lookup: `python -m teleownermap.matching.nanp lookup <number>` → the number block's OCN, same-name OCNs and unverified candidates.
 - Local web app (`webapp/`, Flask): search, entity card, owner probabilities in the three views at a chosen date, graph whose edges open their source records; read-only, per-start token; Docker setup in `SETUP.md`.
+- User review (`teleownermap.review`; web app `--reviews`): confirm / reject / unsure a match; append-only, newest wins, CSV audit trail; confirmed → documented view, rejected → out of the unverified view; not encrypted. No reviews were recorded for any paper result.
 
 ## 9. Tried and dropped (one line each; see `methodology.md`)
 

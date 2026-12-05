@@ -14,6 +14,9 @@ Choices (docs/decisions.md, 2026-12-04):
   edges open their source records. Graphs are trimmed to nodes that can carry at least 1% of
   ownership; what's hidden is counted on the page.
 - Cytoscape.js is vendored in static/vendor (no CDN).
+- Reviews (2026-12-05): with `--reviews` the database is opened read-write and each "possibly
+  same" candidate gets confirm / reject / unsure buttons (`teleownermap.review`, append-only).
+  Off by default, so the app stays read-only unless asked.
 """
 
 from __future__ import annotations
@@ -30,7 +33,7 @@ from pathlib import Path
 
 from flask import Flask, abort, g, jsonify, make_response, request, send_from_directory
 
-from teleownermap import api
+from teleownermap import api, review
 
 STATIC = Path(__file__).resolve().parent / "static"
 DEFAULT_SNAPSHOT = "2026-10-25"  # the FCC ownership snapshot the paper reports
@@ -61,11 +64,13 @@ def _number(value, kind, name: str):
 
 
 def create_app(db_path: str | Path = api.DEFAULT_DB, token: str | None = None,
-               con=None) -> Flask:  # fmt: skip
-    """`con` lets tests pass an in-memory database; otherwise `db_path` is opened read-only."""
+               con=None, reviews: bool = False) -> Flask:  # fmt: skip
+    """`con` lets tests pass an in-memory database; otherwise `db_path` is opened read-only,
+    or read-write when `reviews` is on (recording match decisions)."""
     app = Flask(__name__, static_folder=None)
     app.config["TOKEN"] = token or secrets.token_urlsafe(24)
-    base = con if con is not None else api.open_db(db_path)
+    app.config["REVIEWS"] = reviews
+    base = con if con is not None else api.open_db(db_path, read_only=not reviews)
     lock = threading.Lock()
     cache: OrderedDict[tuple[str, str], api.Ownership] = OrderedDict()
 
@@ -163,26 +168,54 @@ def create_app(db_path: str | Path = api.DEFAULT_DB, token: str | None = None,
         rels = request.args.getlist("rel")[:MAX_REL_IDS]
         return jsonify(statements=api.evidence(db(), rels) if rels else [])
 
+    @app.post("/api/review")
+    def post_review():
+        if not app.config["REVIEWS"]:
+            abort(403, "Reviews are off. Start the app with --reviews to record decisions.")
+        body = request.get_json(silent=True)  # JSON only: a cross-site form can't send it
+        if not isinstance(body, dict):
+            abort(400, "Send JSON: {match_id, status, note}.")
+        match_id, status = body.get("match_id"), body.get("status")
+        note = body.get("note")
+        if not isinstance(match_id, str) or status not in review.REVIEW_STATUSES:
+            abort(400, f"status must be one of {', '.join(review.REVIEW_STATUSES)}.")
+        if note is not None and (not isinstance(note, str) or len(note) > 500):
+            abort(400, "note must be text, at most 500 characters.")
+        cur = db()  # takes the lock itself, so get it before locking
+        try:
+            with lock:
+                rid = review.record(cur, match_id, status, note)
+                cache.clear()  # owner results may change for any entity
+        except KeyError:
+            abort(404, f"No stored match {match_id!r}.")
+        return jsonify(review_id=rid, match_id=match_id, status=status)
+
     @app.get("/api/info")
     def info():
-        return jsonify(default_snapshot=DEFAULT_SNAPSHOT, view_labels=api.VIEW_LABELS)
+        return jsonify(default_snapshot=DEFAULT_SNAPSHOT, view_labels=api.VIEW_LABELS,
+                       reviews=app.config["REVIEWS"])  # fmt: skip
 
     return app
 
 
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(description="Teleownermap web app (read-only).")
+    ap = argparse.ArgumentParser(description="Teleownermap web app (read-only by default).")
     ap.add_argument("--db", default=str(api.DEFAULT_DB), help="database path")
     ap.add_argument("--host", default="127.0.0.1",
                     help="address to listen on (use 0.0.0.0 only inside a container)")  # fmt: skip
     ap.add_argument("--port", type=int, default=8770)
+    ap.add_argument("--reviews", action="store_true",
+                    help="open the DB read-write to confirm/reject matches")  # fmt: skip
     args = ap.parse_args(argv)
     if not Path(args.db).is_file():
         raise SystemExit(
             f"No database at {args.db}. Load the data first (SETUP.md step 5; "
             "with Docker: docker compose run --rm setup)."
         )
-    app = create_app(args.db)
+    app = create_app(args.db, reviews=args.reviews)
+    if args.reviews:
+        print("Reviews on: the database is open read-write; decisions change the documented "
+              "view.", file=sys.stderr)  # fmt: skip
     shown = "localhost" if args.host in ("127.0.0.1", "0.0.0.0") else args.host
     print(f"Open http://{shown}:{args.port}/?token={app.config['TOKEN']}", file=sys.stderr)
     print("Keep this link private: anyone with it can use the app.", file=sys.stderr)

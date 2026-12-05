@@ -107,6 +107,7 @@ class Candidate:
     score: float
     rank: int | None
     label: str
+    match_id: str | None = None  # for recording a review (teleownermap.review)
 
 
 @dataclass
@@ -152,9 +153,10 @@ class Description:
         return "\n".join(out)
 
 
-def open_db(path: str | Path = DEFAULT_DB) -> duckdb.DuckDBPyConnection:
-    """Open the database read-only, so searching never blocks or changes anything."""
-    con = duckdb.connect(str(path), read_only=True)
+def open_db(path: str | Path = DEFAULT_DB, *, read_only: bool = True) -> duckdb.DuckDBPyConnection:
+    """Open the database read-only (default), so searching never blocks or changes anything.
+    `read_only=False` only for recording reviews (`teleownermap.review`, web app --reviews)."""
+    con = duckdb.connect(str(path), read_only=read_only)
     con.execute("SET memory_limit = '1GB'")
     return con
 
@@ -448,7 +450,7 @@ def _candidates(con, entity_id: str) -> list[Candidate]:
             label = f"{UNVERIFIED_LABEL} (counts as same in the unverified view)"
         else:
             label = "candidate only (below the unverified-view threshold)"
-        cands.append(Candidate(other, _display_name(con, other), score, rank, label))
+        cands.append(Candidate(other, _display_name(con, other), score, rank, label, match_id))
     return cands
 
 

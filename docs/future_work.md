@@ -42,7 +42,7 @@ Bullet notes to write the paper's Future Work from (D10, 2026-12-04). One item p
 - **"Most suspicious licensees" ranking.** — *Deferred as a later feature.* — `decisions.md` l. 9.
 - **BODS export.** — `decisions.md` l. 17; `plan.md` Stretch (earlier items).
 - **Public site (e.g. GitHub Pages)**; self-hosted only for now. — *Hosting cost and publisher liability.* — `decisions.md` l. 10.
-- **User review log: confirm or reject matches from the web app or library**, stored append-only and encrypted locally, exportable as an audit trail (the metrics already read the `reviews` table; nothing writes to it except the planted test). — *Not built before the deadline.* — `plan.md` Stretch (earlier items); `decisions.md`; formerly `architecture.md` layer 7.
+- **Encrypt the user review log** (confirm/reject from the command line and web app, append-only, CSV export built 2026-12-05; stored unencrypted). — *Needs a key-handling design.* — `decisions.md` (2026-12-05).
 - **Show timing evidence in the library and web app** (command line only today). — *Not built before the deadline.* — `architecture.md` open questions.
 - **Inferred ownership links with evidence and a confidence below 1** (the metrics support them; nothing creates them). — *Not built before the deadline.* — formerly `architecture.md` layer 4.
 - **Postgres for a hosted deployment** (DuckDB only today). — *Self-hosted only for now.* — formerly `architecture.md` Data storage.

@@ -31,6 +31,8 @@ Reports in `results/` are rebuilt with the commands in SETUP.md step 8.
 
 **Web app:** `pip install -e ".[web]"`, then `python webapp/app.py` and open the link it prints (local only, read-only; SETUP.md step 7).
 
+To confirm or reject "possibly same" matches, start it with `python webapp/app.py --reviews`: each candidate on an entity's page gets Confirm, Reject and Unsure buttons. A confirmed match counts in the documented view, a rejected one is left out of the unverified view, and Unsure puts it back to unreviewed. Decisions are only added, never changed (the newest wins), and aren't encrypted, so keep personal details out of notes. With `--reviews` the database is opened read-write, so nothing else can use it meanwhile, and reports rerun afterwards include your decisions. From the terminal: `python -m teleownermap.review confirm|reject|unsure MATCH_ID [--note TEXT]`, `list`, and `export audit.csv` for the audit trail.
+
 **Docker** (instead of installing Python): `mkdir -p data secrets docker-results`, then `docker compose run --rm setup` once (downloads and loads everything; takes hours), then `docker compose up` and open the link it prints. See SETUP.md step 10.
 
 ## Usage

@@ -168,17 +168,34 @@ A reference to the method as it stands (2026-12-05), organized by topic. For the
 - Limit: this checks that the walk, the views, the nominee rule and match handling work as designed. It says nothing about how often real owners hide this way.
 
 **Negative controls** (`results/negative_controls.md`, `results/negative_control_scores.md`)
-- Snapshot 2026-10-25; 88 FRNs.
-- Alarm = owner outside the expected parent with >10% (upper end of its range).
-- Six labeling rules set by the author: actual owner, family, known major holder (correct alarms); stale filing, tool data error, unresolved (false alarms); plus wrong FRN → removed.
-- Stale filing (rule 1, widened twice) = ownership from before the parent's purchase: a filing made before it, a later filing still describing the old stake, or a stake held through a company the parent later bought.
-- Labels drafted by AI with a cited source + quote; all checked by the author.
-- Rate per FRN out of all 88: false alarm if any alarming owner is wrong, even alongside a correct one.
-- Two rates: as a user sees it, and without stale filings.
-- Results:
-  - Parent recovered: documented 54/88 (61.4%), named-upstream 59/88 (67.0%).
-  - False-alarm FRNs: documented 1 (1.1%), 0 without stale filings; named-upstream 22 (25.0%: 14 stale, 5 data error, 4 unresolved, overlapping), 9 (10.2%) without stale filings.
-  - 40 alarming (control, owner) pairs: 19 actual owner, 13 stale, 4 known holder, 2 family, 1 data error, 1 unresolved.
+- Question: on legitimate carriers with nothing hidden, does the tool find the known parent, and how often does it wrongly point to an outsider?
+- Input: the real database (snapshot 2026-10-25), 88 FRNs belonging to 13 carriers (§1). Answer key: each carrier's top parent.
+- Two views are scored: *documented* and *named upstream*.
+
+*Two measures*
+- **Parent recovered**: in the documented view, the walk reaches the parent or the parent is named as an upstream holder in a filing; in the named-upstream view, the walk reaches it in that view.
+- **Alarm**: an owner other than the expected parent (its own subsidiaries included) that could hold more than 10% of an FRN (the upper end of its range). 10% is the level at which FCC requires Form 602 disclosure.
+
+*Labeling the alarms*
+- Every alarming owner got one label, under rules set by the author:
+  - Correct alarms: *actual owner* (the answer key was outdated and the tool was right), *family* (the parent's own subsidiary or former name), *known holder* (a publicly disclosed major shareholder).
+  - False alarms: *stale filing* (ownership from before the parent bought the carrier: a filing made before the purchase, a later filing still describing the old stake, or a stake held through a company the parent later bought), *data error* (the tool misread the data), *unresolved* (no explanation found).
+  - An FRN that turned out to belong to another company was removed from the answer key instead of labeled.
+- AI drafted each label with a cited source and quote; the author checked every one.
+- An FRN counts as a false alarm if any of its alarming owners is a false alarm, even if it also has a correct one.
+- Two false-alarm rates: as a user would see it, and without stale filings (out-of-date FCC filings rather than a tool error).
+
+*Results*
+- Parent recovered: documented 54 of 88 (61.4%), named upstream 59 of 88 (67.0%).
+  - In the documented view this is almost all naming: the walk itself reaches the parent for only 1 FRN, and the parent is named upstream for 53.
+  - The walk stops because intermediate companies file no Form 602 of their own (e.g. Cellco → GTE Wireless).
+- Documented view: 18 FRNs have an alarm, 17 of them only correct ones. False alarms: 1 of 88 (1.1%), 0 without stale filings.
+- Named-upstream view: 46 FRNs have an alarm, 24 only correct ones. False alarms: 22 of 88 (25.0%), 9 of 88 (10.2%) without stale filings.
+  - Causes (an FRN can have several): 14 stale filing, 5 data error (all Japan's Ministry of Finance), 4 unresolved.
+  - 12 of the 22 also carry a correct alarm.
+- 40 alarming (carrier, owner) pairs across both views, each counted once: 19 actual owner, 13 stale filing, 4 known holder, 2 family, 1 data error, 1 unresolved. No unexplained outsider.
+  - The 19 "actual owner" pairs are answer-key errors the tool caught: real sales the key didn't reflect (e.g. Apollo/Brightspeed, Searchlight/Consolidated, Liberty Latin America).
+- Trade-off: the named-upstream view finds more parents but raises more false alarms, mostly from stale filings.
 
 **Held-out cases** (`results/case_study.md`, `tab:heldout`, `tab:heldout-tool`)
 - P1, P2, P10–P12; not used to shape any design choice; scored as a hybrid.

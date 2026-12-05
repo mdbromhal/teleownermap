@@ -40,8 +40,8 @@ Notes for writing the captions of the seven results figures and the three system
 
 ## `match_precision`: entity matching
 
-- Source: `results/merged_b/match_eval.md` when present (the paper leads with variant B, 2026-12-04), else `results/match_eval.md`. B's numbers: the 206 November hand-labeled pairs (one labeler) re-placed by B's own scores, 202 still stored, so indicative (the axis label says so); B's org ↔ org FCC 100% (43 labeled), org ↔ GLEIF 97%, person 84%; below 0.9: 94%, 85%, 41%. The current-version numbers below stay in `tab:merge` and fig. `merge`.
-- Left: precision of rank-1 matches at score ≥ 0.9 (org ↔ org FCC 100%, org ↔ GLEIF 97%, person ↔ person 84%). Right: share of stored candidates below 0.9 that are the same entity (B: 94%, 85%, 41%; current version: 92%, 87%, 41%).
+- Source: `results/merged_b/match_eval.md` (the paper's only version, 2026-12-05). The 206 November hand-labeled pairs (one labeler) placed by the final models' scores, 202 still stored, so indicative (the axis label says so).
+- Left: precision of rank-1 matches at score ≥ 0.9 (org ↔ org FCC 100% (43 labeled), org ↔ GLEIF 97%, person ↔ person 84%). Right: share of stored candidates below 0.9 that are the same entity (94%, 85%, 41%).
 - Intervals are 95% Wilson intervals on the effective sample size, with strata weighted by their share of stored links.
 - The right panel is why the 0.9 threshold is conservative: most company candidates below it are still the same entity.
 - Recall is only relative to stored candidates. Pairs that no blocking rule proposed were never scored.
@@ -49,21 +49,12 @@ Notes for writing the captions of the seven results figures and the three system
 
 ## `staging_links`: NANP and RMD name links
 
-- Source: `results/nanp_coverage.md` and `results/rmd_matching.md` (both from staging files, not the main database); same numbers as `tab:staging-links`. Added 2026-12-04 (Session 1).
-- Left: share linked, all unverified. NANP: OCN companies with an exact cleaned-name link to an FCC, RMD or GLEIF entity, 2,567 of 2,946 (87.1%). RMD, rank-1 score ≥ 0.9: 1.3% of the 9,511 new providers with a usable name (dark) and 3.6% of all 11,533 (light). RMD, exact name at any score: 12.3% of new providers.
+- Source: `results/nanp_coverage.md` and `results/merged_b/rmd_matching.md` (2026-12-05: RMD links from the final models); same numbers as `tab:staging-links`.
+- Left: share linked, all unverified. NANP: OCN companies with an exact cleaned-name link to an FCC, RMD or GLEIF entity, 2,567 of 2,946 (87.1%). RMD, rank-1 score ≥ 0.9: 3.7% of the 9,511 new providers with a usable name (dark) and 11.3% of all 11,533 (light). RMD, exact name at any score: 12.3% of new providers.
 - "New" = the provider's FRN wasn't in the database before the RMD import (9,563 providers; 52 have no usable name).
-- Right: precision from 30 hand labels each, one labeler, 95% Wilson intervals: NANP 30/30 = 100% (89–100%), sampled per OCN; RMD 26/30 = 87% (70–95%), sample pooled over all providers, not only new ones. The RMD exact-name count has no precision ("not measured"): same name, not verified to be the same company.
-- RMD links use the saved November models without retraining. All 4 wrong RMD links are FCC links; 3 are related companies (parent/subsidiary, "I" vs "II", sold and renamed).
+- Right: precision from hand labels, one labeler, 95% Wilson intervals: NANP 30/30 = 100% (89–100%), sampled per OCN; RMD 14/17 = 82% (59–94%), indicative: the 30 labels (drawn from an earlier RMD-only run, pooled over all providers) re-placed by the final scores, 17 still rank-1 ≥ 0.9. The RMD exact-name count has no precision ("not measured"): same name, not verified to be the same company.
+- 200 of the new providers' 296 FCC links go to another RMD-only FRN; those were never labeled. Of the 17 re-placed labels, 3 are wrong, all FCC links: sold and renamed, "I" vs "II", different names.
 - Most exact-name RMD pairs score below 0.9, which is why the exact-name bar is far longer than the 0.9 bar; whether a lower threshold would work is future work.
-
-## `merge`: current vs merge variants A and B
-
-- Source: `results/merged_*/paper_tables.md` via `results/merged_vs_current.md` (`tab:merge`).
-- Left: links at score ≥ 0.9 per version. FCC company ↔ FCC company 7,182 / 7,182 / 7,907; FCC company ↔ GLEIF 2,563 / 2,563 / 2,575 (current / A / B).
-- Right: precision with 95% Wilson intervals, the same in all three (100% and 97%); B's re-places the November labels by B's scores, so it is indicative.
-- Current = main database (NANP and the NANP/RMD links in staging files); A = staging links loaded, no retraining; B = NANP loaded and all models retrained with the RMD and NANP names. The paper leads with B.
-- People (223 links in all three) aren't shown.
-- Main point: retraining (B) adds ~725 FCC company links at the same precision; loading links alone (A) changes nothing at ≥ 0.9.
 
 ## System figures (`scripts/make_figures.py`; no numbers)
 

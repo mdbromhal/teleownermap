@@ -2,48 +2,33 @@
 
 Facts for writing Results (2026-12-04). One fact per bullet, each with its source. All numbers are final unless marked `[OPEN]`. Table labels match `results/paper_tables.tex`; figure captions are in `docs/paper_figures_notes.md`. Old pointers version (with suggested framing): git history.
 
-Order used here: data → matching → merge versions → dev cases → planted → negative controls → RMD → NANP → held-out.
+Order used here: data → matching → dev cases → planted → negative controls → RMD → NANP → held-out.
 
-The paper leads with merge variant B (decided 2026-12-04): §1 and §2 give B's numbers, with the current version's in brackets; every other section is identical in all three versions (§2b).
+The paper reports one version: RMD and NANP loaded, all matching run with their names (variant B; `data/teleownermap.merged_b.duckdb`, `results/merged_b/`). No other version or comparison is mentioned (decided 2026-12-05).
 
-## 1. Data loaded (`tab:data`, `results/merged_b/paper_tables.md`; variant B)
+## 1. Data loaded (`tab:data`, `results/merged_b/paper_tables.md`)
 
 - FCC ULS bulk (snapshots 2026-10-24/25): 11,377,992 source records.
 - RMD export (2026-11-23): 11,612 filings.
-- GLEIF (2026-10-30): 3,479,309 entities staged; 14,071 promoted (current 9,581).
-- NANPA (2026-11-23): 205,414 code blocks, loaded into B's database (current: staging file only).
+- GLEIF (2026-10-30): 3,479,309 entities staged; 14,071 promoted.
+- NANPA (2026-11-23): 205,414 code blocks.
 - Form 602 exhibits: 45 pages, downloaded by hand.
-- Entities: 1,026,526 companies, 790,772 people, 13,175 governments, 35,888 unclassified; 225,267 licenses (current 1,022,059 companies, 13,171 governments).
+- Entities: 1,026,526 companies, 790,772 people, 13,175 governments, 35,888 unclassified; 225,267 licenses.
 - These are parties as named in filings, not distinct real-world organizations.
-- Statements: 17,340 equity links, 27,762 control links, 2,119,850 other relationships (current 17,338 / 27,647 / 2,119,143).
-- 50,925 stored "possibly same" match candidates (current 34,652).
+- Statements: 17,340 equity links, 27,762 control links, 2,119,850 other relationships.
+- 50,925 stored "possibly same" match candidates.
 
-## 2. Entity matching (`tab:match`, `results/merged_b/match_eval.md`; variant B)
+## 2. Entity matching (`tab:match`, `results/merged_b/match_eval.md`)
 
 - 206 hand-labeled pairs (drawn from the November candidates), one labeler, model scores hidden.
-- On B each labeled pair is placed by B's own score: 202 still stored (6 in a different score band), 4 no longer stored and left out.
-- So B's estimates are indicative: pairs only B proposes could not be labeled.
-- Rank-1 precision at ≥0.9: FCC↔FCC companies 100% (92–100%, n=43); FCC↔GLEIF 97% (86–99%, n=37); people 84% (62–94%, n=19). Current: 100% (n=44), 97% (85–99%), 84%.
-- Links at threshold: 7,907 / 2,575 / 223 (current 7,182 / 2,563 / 223).
-- Same entity among candidates below 0.9: companies 94% (FCC) and 85% (GLEIF); people 41% (current 92% / 87% / 41%).
-- Estimated same-entity pairs below threshold: ~12,538 (FCC companies), ~1,668 (GLEIF), ~24 (people) (current ~9,025 / ~1,621 / ~24).
+- Labels were drawn in November, before the RMD and NANP names joined matching; each labeled pair is placed by the final models' scores: 202 still stored (6 in a different score band), 4 no longer stored and left out.
+- So the estimates are indicative: pairs only the final models propose were never labeled.
+- Rank-1 precision at ≥0.9: FCC↔FCC companies 100% (92–100%, n=43); FCC↔GLEIF 97% (86–99%, n=37); people 84% (62–94%, n=19).
+- Links at threshold: 7,907 / 2,575 / 223.
+- Same entity among candidates below 0.9: companies 94% (FCC) and 85% (GLEIF); people 41%.
+- Estimated same-entity pairs below threshold: ~12,538 (FCC companies), ~1,668 (GLEIF), ~24 (people).
 - So the unverified view catches under half of FCC company duplicates.
 - Intervals: 95% Wilson. Recall only relative to blocking candidates.
-
-## 2b. Merge versions: current vs A vs B (`tab:merge`, fig. `merge`, `results/merged_vs_current.md`)
-
-- Three versions, each in its own database copy: current (NANP and the NANP/RMD name links in staging files), A (staging links loaded, no retraining), B (NANP loaded, all three matching models retrained with the RMD and NANP names).
-- Same rule in all three: only rank-1 links at score ≥ 0.9 enter the unverified-matches view.
-- 8 of 10 paper tables identical in all three: `tab:dev`, `tab:heldout`, `tab:planted`, `tab:negctl`, `tab:alarms`, `tab:rmd`, `tab:staging-links`, `tab:heldout-tool`.
-- A changes only `tab:data`; B changes `tab:data` and `tab:match`.
-- Stored candidates: 34,652 / 45,657 / 50,925 (current / A / B).
-- GLEIF records promoted: 9,581 / 14,064 / 14,071.
-- FCC company links at ≥ 0.9: 7,182 / 7,182 / 7,907; FCC↔GLEIF 2,563 / 2,563 / 2,575; people 223 in all three.
-- Precision at ≥ 0.9 the same in all three (100% / 97% / 84%); B's is indicative (§2).
-- Negative-control scores identical in all three; B changes only unverified-view details (`results/merged_b/negative_controls.md`).
-- Case study: identical apart from B's unverified view of King Street walking 9 links instead of 7, same outcome (`results/merged_b/case_study.md`).
-- B's NANP name run gives the same links as the staging run: 9,870 links, 1,171 rank-1 ≥ 0.9 (`docs/methodology.md`, variant B).
-- B merges one company with its parent (Shenandoah Cable Television ↔ Shenandoah Telecommunications Company, score 0.991, shared DBA name and address), closing an ownership loop in the unverified view of Control 11; reported, metrics blank for that view (`results/merged_b/negative_controls.md`).
 
 ## 3. Development cases P3–P9 (`tab:dev`, `results/dev_cases.md`, fig. `dev_cases`)
 
@@ -92,6 +77,9 @@ The paper leads with merge variant B (decided 2026-12-04): §1 and §2 give B's 
 - 2 FRNs removed (belonged to CommNet Cellular, not ATN's Commnet Wireless).
 - Control 7 (Frontier) updated per FRN for sales closed before the snapshot: Verizon ×10, BCE ×1.
 
+**Ownership loop** (`results/merged_b/negative_controls.md`, Control 11)
+- One match (score 0.991, shared DBA name and address) links Shenandoah Cable Television with its parent Shenandoah Telecommunications Company, closing a loop in the unverified view; reported, that view's metrics left blank. Documented and named-upstream views unaffected.
+
 **Double-counting fix** (`methodology.md`, 2026-12-03)
 - 9,741 named links dropped, 112 kept (on 49 FRNs) to avoid undercounting.
 
@@ -106,13 +94,14 @@ The paper leads with merge variant B (decided 2026-12-04): §1 and §2 give B's 
 - 1,584 providers' contact phones also appear in FCC bulk files.
 - 726 contact names shared by 2+ providers (2,412 providers); same name ≠ same person.
 
-**RMD name matching** (`results/rmd_matching.md`; staging file only) (`tab:staging-links`, fig. `staging_links`)
-- Saved November models, no retraining; threshold 0.9 (same as everywhere else).
-- Rank-1 link ≥ 0.9: 125 of the 9,563 providers new to the database; 413 of all 11,593.
-- Precision at ≥ 0.9 (30 hand-labeled, FCC and GLEIF pooled): 26/30 = 87% (95% CI 70–95%).
+**RMD name matching** (`results/merged_b/rmd_matching.md`) (`tab:staging-links`, fig. `staging_links`)
+- RMD providers matched by the same FCC and GLEIF models as everything else; threshold 0.9.
+- Rank-1 link ≥ 0.9: 353 of the 9,511 new providers with a usable name (3.7%); 1,301 of all 11,533 (11.3%).
+- 200 of the new providers' 296 FCC links go to another RMD-only FRN (providers matching each other).
+- Precision at ≥ 0.9: 14/17 = 82% (95% CI 59–94%), indicative: the 30 hand labels (drawn 2026-12-04 from an earlier RMD-only run) re-placed by the final scores; 17 still rank-1 ≥ 0.9, 12 stored lower, 1 gone. RMD↔RMD links were never labeled.
 - Same cleaned name, any score ("same name, not verified"): 1,168 of the new providers; 2,136 of all.
 
-## 7. NANP (`results/nanp_coverage.md`; staging file only)
+## 7. NANP (`results/nanp_coverage.md`)
 
 - 205,414 central office codes; 198,911 (96.8%) assigned; 142,900 (69.6%) pooled.
 - 2,946 OCN companies.
@@ -122,8 +111,7 @@ The paper leads with merge variant B (decided 2026-12-04): §1 and §2 give B's 
 - Caveat: sampled per OCN (30 linked OCNs, one exact-name partner each), so OCNs with many partners count once.
 - Caveat: one labeler.
 - All other NANP links stay unverified. (`tab:staging-links`, fig. `staging_links`)
-- B's `tab:data` lists NANPA as a loaded source (205,414 code blocks); its note says NANP data and the NANP and RMD name links are loaded (merge variant). The current version's lists it as "staging file".
-- The NANP coverage and precision numbers above come from the staging run; B's NANP run gives the same links (§2b).
+- Same links in the final database: 9,870 NANP links, 1,171 rank-1 ≥ 0.9 (`docs/methodology.md`, variant B).
 
 ## 8. Held-out cases P1, P2, P10–P12
 

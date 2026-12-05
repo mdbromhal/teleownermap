@@ -99,3 +99,43 @@ def _labels(path, labs):
 def test_missing_staging_file_is_a_clear_error(tmp_path):
     with pytest.raises(SystemExit, match="matching.rmd run"):
         main(["--staging", str(tmp_path / "none.duckdb"), "--out", str(tmp_path / "r.md")])
+
+
+def test_merged_db_counts_and_relabels(tmp_path):
+    staging = _staging(tmp_path / "s.duckdb")
+    db = tmp_path / "b.duckdb"
+    con = duckdb.connect(str(db))
+    con.execute(
+        "CREATE TABLE match_links (match_id VARCHAR, entity_a VARCHAR, entity_b "
+        "VARCHAR, model_version VARCHAR, score DOUBLE, rank INTEGER)"
+    )
+    for a, b, m, s, r in (
+        ("frn:1", "frn:10", "org_fcc", 0.97, 1),  # labeled, still rank 1
+        ("frn:2", "lei:B", "org_gleif", 0.93, 2),  # labeled, now rank 2
+        ("frn:4", "frn:2", "org_fcc", 0.95, 1),  # new provider -> another new provider
+        ("frn:3", "frn:12", "org_nanp", 0.99, 1),  # not an FCC/GLEIF run: ignored
+        ("frn:10", "frn:1", "org_fcc", 0.97, 1),  # not a provider as entity_a: ignored
+    ):
+        con.execute("INSERT INTO match_links VALUES (?, ?, ?, ?, ?, ?)",
+                    [f"{a}>{b}", a, b, f"splink5.0.0-{m}-x", s, r])  # fmt: skip
+    con.close()
+    labels = tmp_path / "labels.csv"
+    with labels.open("w", newline="") as f:
+        w = csv.DictWriter(f, COLUMNS)
+        w.writeheader()
+        for i, (a, b, lab) in enumerate((("frn:1", "frn:10", "same"),
+                                         ("frn:2", "lei:B", "different"),
+                                         ("frn:3", "frn:99", "same")), 1):  # fmt: skip
+            w.writerow({"sample": "rmd", "pair_id": f"rmd-{i}", "left_id": a,
+                        "right_id": b, "label": lab})  # fmt: skip
+    out = tmp_path / "b.md"
+    main(["--staging", str(staging), "--db", str(db), "--out", str(out),
+          "--labels", str(labels)])  # fmt: skip
+    text = out.read_text()
+    assert text.startswith("# RMD name matching (unverified)")
+    assert "| FCC or GLEIF | 3 (100.0%) | 2 (66.7%) | 2 (66.7%) (4) | 1 (33.3%) |" in text
+    assert "1 go to another provider new to the database" in text
+    assert "1 is still a rank-1 link at ≥ 0.9, 1 is stored but no longer one, 1 is no" in text
+    assert "Precision (unsure left out): 1/1 = 100%" in text
+    with pytest.raises(SystemExit, match="--db needs --out"):
+        main(["--staging", str(staging), "--db", str(db)])

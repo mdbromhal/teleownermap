@@ -597,11 +597,17 @@ def negative_controls_figure():
 # --- NANP and RMD name links ------------------------------------------------------------------
 
 
+def lead_rmd_matching() -> Path:
+    """Variant B's RMD link report when present (decisions 2026-12-05), else the staging run's."""
+    b = RESULTS / "merged_b" / "rmd_matching.md"
+    return b if b.exists() else RESULTS / "rmd_matching.md"
+
+
 def staging_links_figure():
     from teleownermap.paper_tables import staging_link_facts
 
     f = staging_link_facts((RESULTS / "nanp_coverage.md").read_text(),
-                           (RESULTS / "rmd_matching.md").read_text())  # fmt: skip
+                           lead_rmd_matching().read_text())  # fmt: skip
     n, r = f["nanp"], f["rmd"]
     rows = [  # (label, [(share, color, text)], precision or None)
         ("NANP OCN companies,\nexact cleaned name",

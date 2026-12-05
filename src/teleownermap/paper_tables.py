@@ -134,7 +134,8 @@ def data_scale(con: duckdb.DuckDBPyConnection, nanp_text: str | None = None) -> 
          f"links, {rels.get('none', 0):,} other relationships (contacts, filers, named "
          f"indirect holders and holdings, transfers). {gleif:,} GLEIF entities staged; "
          f"{links:,} stored \"possibly same\" match candidates. "
-         + ("NANP data and the NANP and RMD name links are loaded (merge variant)." if in_db
+         + ("NANP data is loaded, and the RMD and NANP names take part in entity matching."
+            if in_db
             else "NANP data and the NANP and RMD name matching are kept in separate staging "
                  "files, not the main database.")],
     )  # fmt: skip
@@ -424,6 +425,12 @@ def _count(cell: str) -> tuple[int, float]:
     return _int(m.group(1)), float(m.group(2)) / 100
 
 
+_REPLACED = re.compile(
+    r"The (?P<n>\d+) hand-labeled RMD links .*?: (?P<k>\d+) (?:is|are) "
+    r"still a rank-1"
+)
+
+
 def staging_link_facts(nanp_text: str, rmd_text: str) -> dict:
     """The NANP and RMD linking numbers the paper reports, read from their reports."""
     _, rows = md_table(nanp_text, "### Exact cleaned name")
@@ -456,6 +463,14 @@ def staging_link_facts(nanp_text: str, rmd_text: str) -> dict:
 def staging_links(nanp_text: str, rmd_text: str) -> Table:
     f = staging_link_facts(nanp_text, rmd_text)
     n, r = f["nanp"], f["rmd"]
+    # results/merged_b/rmd_matching.md (variant B, decisions 2026-12-05) vs the staging run
+    merged = not rmd_text.startswith("# RMD name matching (staging")
+    m = _REPLACED.search(rmd_text) if merged else None
+    how = ("RMD links come from the matching models retrained with the RMD and NANP names; "
+           "their precision re-places the hand labels drawn from an earlier run by these "
+           f"models' scores ({m['k']} of {m['n']} still a rank-1 link at ≥ 0.9), so "
+           "it is indicative." if m else "RMD links use the saved November matching models "
+           "without retraining.")  # fmt: skip
 
     def prec(d: dict) -> str:
         return f"{d['k']}/{d['n']} = {d['p']:.0%} ({d['lo']:.0%}–{d['hi']:.0%})"
@@ -466,8 +481,8 @@ def staging_links(nanp_text: str, rmd_text: str) -> Table:
     new, every = r["new"], r["all"]
     return Table(
         "tab:staging-links", "Linking NANP code holders and RMD voice providers to FCC and "
-        "GLEIF companies by name (staging files; unverified except where a precision is "
-        "given).",
+        "GLEIF companies by name (" + ("" if merged else "staging files; ")
+        + "unverified except where a precision is given).",
         ["Source", "Link rule", "Linked", "Precision (95% CI)"],
         [["NANP (OCN companies)", "Exact cleaned name",
           f"{n['linked']:,} of {n['total']:,} ({n['share']:.1%}); {n['blocks']:.1%} of "
@@ -481,8 +496,7 @@ def staging_links(nanp_text: str, rmd_text: str) -> Table:
         [f"Hand labels by one labeler; 95% Wilson intervals. \"New\" = FRN not in the "
          f"database before the RMD import ({new['total']:,} providers, {new['matched']:,} "
          "with a usable name); \"all\" = every RMD provider with a usable name, not typed "
-         "as a person. RMD links use the saved November matching models without "
-         "retraining. Exact-name counts are same-name pairs, not verified to be the same "
+         f"as a person. {how} Exact-name counts are same-name pairs, not verified to be the same "
          "company. NANP's exact-name sample draws one partner per OCN."],
         wide=True,
     )  # fmt: skip
@@ -594,7 +608,9 @@ def build(db: Path | None = DEFAULT_DB, results: Path = RESULTS) -> list[Table]:
         con.close()
     from teleownermap.merged_compare import merge_facts
 
-    facts = merge_facts(RESULTS)
+    # The merge comparison belongs to the main results only; the paper uses variant B's
+    # tables without it (decisions 2026-12-05).
+    facts = merge_facts(RESULTS) if results.resolve() == RESULTS.resolve() else None
     if facts:
         tables.append(merge_table(facts))
     return tables

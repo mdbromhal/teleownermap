@@ -9,8 +9,6 @@ Bullet notes to write from (2026-12-03). Numbers from `results/paper_tables.md`.
 - Not used: state corporate registries, OpenCorporates, ICIJ leaks, foreign national registries.
 - Licensees holding only microwave / amateur / GMRS / ship / aircraft / private land-mobile licenses are not loaded.
 - RMD export has no parent/affiliate fields (only on each filing's web page; not ingested).
-- NANP OCN data (2,946 OCN companies, 205,414 number blocks) is loaded only in database copies (merge variants A and B); the main database keeps it in a separate staging file (`results/merged_vs_current.md`).
-- The NANP coverage and precision numbers come from the staging run (B's rerun gives the same links).
 - Exact cleaned-name links for 2,567 of 2,946 OCN companies (87.1%, holding 91.3% of assigned blocks); unverified apart from the hand-labeled sample.
 - Exact-name precision 30/30 (95% CI 89–100%): exact-name links only, sampled per OCN, one labeler (`results/nanp_coverage.md`).
 
@@ -36,16 +34,16 @@ Bullet notes to write from (2026-12-03). Numbers from `results/paper_tables.md`.
 **Entity matching**
 - Splink probabilistic matching; records are linked, never merged.
 - 206 pairs, one labeler. Rank-1 precision at 0.9: companies 97–100%; people 84% (95% CI 62–94%, n=19).
-- The paper's version (B) retrains matching, but its labels come from the November sample: 202 of 206 re-placed by B's scores, 4 left out, so B's precision is indicative (`results/merged_b/match_eval.md`).
-- Pairs only B proposes were never labeled.
-- B merges one company with its own parent (Shenandoah Cable Television ↔ Shenandoah Telecommunications Company, 0.991, shared DBA name and address), closing an ownership loop in the unverified view; the report flags it, nothing stops such merges yet (`results/merged_b/negative_controls.md`, Control 11).
+- Labels come from the November sample, drawn before the RMD and NANP names joined matching: 202 of 206 re-placed by the final scores, 4 left out, so precision is indicative (`results/merged_b/match_eval.md`).
+- Pairs only the final models propose were never labeled.
+- One match joins a company with its own parent (Shenandoah Cable Television ↔ Shenandoah Telecommunications Company, 0.991, shared DBA name and address), closing an ownership loop in the unverified view; the report flags it, nothing stops such merges yet (`results/merged_b/negative_controls.md`, Control 11).
 - Threshold fixed before labeling, not tuned.
 - Conservative: most company candidates below 0.9 were the same entity; the "unverified matches" view catches under half of FCC duplicates.
 - Recall only over pairs proposed by blocking, so a renamed company with a different first word and address is never scored.
 - Bias: entities with many names get more chances; transliterated/common names.
-- RMD name matching: precision at ≥ 0.9 is 26/30 = 87% (95% CI 70–95%), one labeler (`results/rmd_matching.md`).
-- All 4 wrong RMD links point to FCC entities (`ground_truth/staging_match_labels.csv`).
-- 3 of the 4 are related companies: parent/subsidiary, "I" vs "II", sold and renamed; 1 has different names.
+- RMD name matching: precision at ≥ 0.9 is 14/17 = 82% (95% CI 59–94%), one labeler, indicative: 30 labels from an earlier RMD-only run, 17 still rank-1 ≥ 0.9 under the final scores (`results/merged_b/rmd_matching.md`).
+- All 3 wrong RMD links point to FCC entities: sold and renamed, "I" vs "II", different names (`ground_truth/staging_match_labels.csv`).
+- 200 of the new providers' 296 FCC links at ≥ 0.9 go to other RMD-only FRNs; none of those were labeled.
 - RMD exact-name counts (1,168 new / 2,136 all providers) are "same name, not verified": the labels cover only the ≥ 0.9 tier.
 
 **Shared FRNs**

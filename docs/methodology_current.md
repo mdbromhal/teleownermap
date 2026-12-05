@@ -33,7 +33,7 @@ A reference to the method as it stands (2026-12-05), organized by topic. For the
 | FCC RMD | 2026-11-23 | Robocall Mitigation Database CSV export (user-downloaded) |
 | GLEIF golden copy | 2026-10-30 | LEIs, parent relationships, reporting exceptions |
 | Form 602 exhibits | — | PDFs downloaded by hand (45 pages) |
-| NANPA OCN | 2026-11-23 | Central office code assignments; in a staging file (main-database schema) for the current version, loaded into the merge variants' database copies (A, B) |
+| NANPA OCN | 2026-11-23 | Central office code assignments |
 
 **FCC ownership (Form 602)**
 - Bulk file holds almost only each filer's newest filing (15,927 filings / 15,749 filers).
@@ -93,20 +93,17 @@ A reference to the method as it stands (2026-12-05), organized by topic. For the
 - Candidates need name JW ≥ 0.88. Shared contacts go in a separate table (`shared_contacts`) as relationship evidence, not identity.
 - Threshold 0.9, fixed before labeling.
 - FRNs with unrelated names flagged (`frn_name_conflicts`); 20,813 of 90,180 FRNs have >1 name.
-- Variant B (the paper's version; database copy): all three models retrained with the RMD names on the FRN entities and NANP loaded; NANP name run repeated against B and its links loaded; models in `results/merged_b/`.
-- Variant A (database copy): the stored NANP and RMD staging links loaded as they are, no retraining.
-- Main database and the current version: RMD names not in the main matching run; matched separately in a staging file:
-  - Saved November FCC and GLEIF models reused, no retraining; main DB read-only (`data/rmd_staging.duckdb`).
-  - Pairs kept at match weight ≥ 0, top 5 per provider and target; never the provider's own FRN; threshold 0.9.
+- The paper's version (`data/teleownermap.merged_b.duckdb`, models in `results/merged_b/`): RMD names on the FRN entities and NANP loaded; all three models trained with them; a fourth NANP-only name run links OCN companies.
+- RMD providers (`results/merged_b/rmd_matching.md`): rank-1 ≥ 0.9 for 353 of 9,511 new providers, 1,301 of 11,533 all; 200 of the new providers' 296 FCC links go to other RMD-only FRNs.
   - Exact-name pairs counted separately before scoring ("same name, not verified").
-  - Precision: 30 random rank-1 links ≥ 0.9, FCC and GLEIF pooled (seed 1204), one labeler: 26/30 = 87% (95% CI 70–95%). (`results/rmd_matching.md`)
+  - Precision: 30 rank-1 links ≥ 0.9 labeled (seed 1204, one labeler) from an earlier RMD-only run, re-placed by the final scores: 17 still rank-1 ≥ 0.9, 14/17 = 82% (95% CI 59–94%), indicative.
 
 **Match evaluation** (`results/match_eval.md`)
 - 206 seeded pairs across 11 strata; one labeler; scores hidden; two rounds (unsure pairs revisited with filing dates and name years).
 - Rank-1 precision at ≥0.9: org_fcc 100% (92–100), org_gleif 97% (85–99), person_fcc 84% (62–94; n=19).
 - Below 0.9, still the same entity: companies 87–92%, people 41% → threshold is conservative.
 - Recall only over pairs the blocking rules proposed.
-- Variant B (`results/merged_b/match_eval.md`): each labeled pair placed by B's own rank and score (202 of 206 still stored, 4 left out); org_fcc 100% (92–100; n=43), org_gleif 97% (86–99), person_fcc 84% (62–94); below 0.9 still the same entity: 94% / 85% / 41%; indicative, since pairs only B proposes were never labeled.
+- Final models (`results/merged_b/match_eval.md`, the paper's numbers): each labeled pair placed by its final rank and score (202 of 206 still stored, 4 left out); org_fcc 100% (92–100; n=43), org_gleif 97% (86–99), person_fcc 84% (62–94); below 0.9 still the same entity: 94% / 85% / 41%; indicative, since pairs only the final models propose were never labeled.
 
 ## 6. Ownership model and metrics
 
@@ -203,11 +200,8 @@ A reference to the method as it stands (2026-12-05), organized by topic. For the
 - Tool run on FCC bulk data alone (snapshot 2026-10-25, no court documents) for P1/P2, scored as a checklist over 6 licensee records: U.S. Cellular reached 4/6 documented, 5/6 named-upstream; disclosed controller shown 2/6 documented, 4/6 named-upstream; equity/control mismatch 2/6 in every view.
 - Present-day filings: Carroll and Barat were transferred to U.S. Cellular in 2012.
 
-**Merge versions** (`results/merged_vs_current.md`, `tab:merge`)
-- Current, A (links loaded) and B (retrained), each in its own database copy; reports rerun per version into `results/merged_*`.
-- 8 of 10 paper tables identical; A changes only `tab:data`, B `tab:data` and `tab:match`.
-- Negative-control scores identical in all three.
-- On B a closed ownership loop (company merged with its parent) is reported for that view instead of stopping the run.
+**Ownership loop** (`results/merged_b/negative_controls.md`)
+- A closed ownership loop in the unverified view (Shenandoah Cable Television matched with its parent) is reported for that view instead of stopping the run.
 
 **RMD coverage** (`results/rmd_coverage.md`)
 - Of 11,593 providers: 17.5% already in DB, 5.4% hold FCC licenses, 13.9% any recorded owner, 6.2% documented owner, 2.5% chain ≥2 hops.
@@ -216,7 +210,7 @@ A reference to the method as it stands (2026-12-05), organized by topic. For the
 ## 8. Outputs
 
 - Paper tables: `python -m teleownermap.paper_tables` → `results/paper_tables.{md,tex}`; per version `--db --results DIR --out DIR` (reports missing from DIR come from `results/` and are listed in the header).
-- Merge comparison: `python -m teleownermap.merged_compare` → `results/merged_vs_current.md`.
+- Paper tables: `python -m teleownermap.paper_tables --db data/teleownermap.merged_b.duckdb --results results/merged_b --out results/merged_b`; RMD links: `python -m teleownermap.rmd_matching --db data/teleownermap.merged_b.duckdb --out results/merged_b/rmd_matching.md`.
 - Figures: `scripts/make_figures.py` (schema/architecture/pipeline), `scripts/make_result_figures.py` (results; numbers parsed from `results/`).
 - Library API (`teleownermap.api`): `find_entity`, `find_person`, `describe`, `ownership(entity_id, snapshot)`; read-only.
 - Phone-number lookup: `python -m teleownermap.matching.nanp lookup <number>` → the number block's OCN, same-name OCNs and unverified candidates.

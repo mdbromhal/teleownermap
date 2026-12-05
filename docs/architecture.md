@@ -5,7 +5,7 @@
 ## Overview
 - `teleownermap` is an open-source Python package that traces public records to map the telecom space (FCC licensees, voice providers, numbering) to the company space (corporate families and owners): it walks ownership upward from each licensee or provider to the companies and people behind it.
 - It walks ownership upward from a licensee and measures how well the real owner is hidden, using anonymity metrics (owner probabilities, Shannon entropy, anonymity set size, hop distribution).
-- Two delivery targets: a Python library for developers **[built, partial]** and a self-hosted web app for non-technical journalists **[planned for week 7, Nov 20–22; may slip past the deadline]**.
+- Two delivery targets: a Python library for developers (`src/teleownermap/api.py`) **[built]** and a self-hosted local web app for non-technical journalists (`webapp/`, also runnable with Docker) **[built]**; the user-review log is still planned (layer 7).
 - Design rule throughout: present evidence, don't conclude. The system never merges records, never invents precision, and every value traces back to a source.
 
 ## Pipeline (layers)
@@ -134,13 +134,11 @@
 - AGPL-3.0-only, no CLA or DCO, so anyone who modifies it, even to run it as a website, must publish their changes.
 
 ## Open questions and known gaps
-- `networkx` is a declared dependency that nothing uses. Either drop it or use it (e.g. for subgraph extraction or export) — your call.
 - Entity types across sources: the first source loaded still sets an FRN's type (FCC license files first); cross-source conflicts were scheduled for week 5 and are still open, as is which of GLEIF's 338 LEI columns staging keeps.
 - Non-Latin names: matching compares every listed name (legal, other, transliterated) and romanizes the rest, but anyascii reads Japanese kanji as Chinese pinyin, so Japanese companies mostly match through their English or transliterated names (e.g. NTT DoCoMo's FRN → 株式会社NTTドコモ, 0.998).
-- Match accuracy isn't measured yet: labeling round two is under way, then `evaluate`. If precision is poor, the hand-set name weights would be learned from a separate set of training labels.
+- Match accuracy is measured on one labeler's hand-labeled sample (`results/match_eval.md`; variant B in `results/merged_b/match_eval.md`); person matching is the weakest (84% at ≥ 0.9), mostly from the deferred FRN-sharing problem.
 - Matching only scores pairs its blocking rules propose, so renamed companies with a different first word and address are missed; recall is measured only against stored candidates.
-- Timing evidence is available from the command line only; display waits for the library API and web app.
+- Timing evidence is available from the command line only; the library API and web app don't show it yet.
 - The FCC bulk ownership file keeps only each filer's current filing; history before our first snapshot comes from the application files, `a_aatc` and documents.
 - Exhibit text extraction doesn't OCR scanned pages; it counts them.
-- `scripts/make_figures.py`'s architecture and pipeline statuses are set by hand (updated 2026-11-19), so they go stale as stages are built.
-- `README.md` is still a placeholder.
+- `scripts/make_figures.py`'s architecture and pipeline statuses are set by hand (updated 2026-12-04), so they go stale as stages are built.

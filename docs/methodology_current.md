@@ -140,16 +140,32 @@ A reference to the method as it stands (2026-12-05), organized by topic. For the
 
 ## 7. Evaluation
 
-**Development cases** (`results/dev_cases.md`)
-- Disclosed vs full view at each case's snapshot.
-- Equity metrics identical in both views for all licensees; the hidden structure shows up only in control reach (P3 DePriest, P4 DISH, P5 Gabelli).
-- Hybrid: scored where bulk data rebuilds a case; walk-throughs (graphs + exhibits) for older cases.
+**Development cases P3–P9** (`results/dev_cases.md`, `tab:dev`)
+- Question: when the hidden part of a real case is added, do the metrics change?
+- Input: the hand-built graphs (one row per verified source statement), not the FCC bulk data. The bulk ownership file holds only recent filings, so it can't show these cases as they were in 2005–2022.
+- Each case is run at its own date (e.g. P3 on 2005-06-09) in two views:
+  - *Disclosed*: only what the licensee's own filings said, i.e. what the FCC saw.
+  - *Full*: also the links that later came out in FCC orders or court documents (alleged, found or admitted).
+- Result: the equity metrics (who ends up owning what share, unknown share, entropy, anonymity set, hops) are the same in both views for all 14 licensees.
+- The hidden part was control, not shares: the full view only adds controllers. P3: Donald R. DePriest (Sandra M. DePriest holds 100% of the equity in both views); P4: DISH Network over Northstar and SNR; P5: Gabelli entities over all five licensees.
+- So a share-based metric alone would have missed every development case; this is why control is traced separately.
+- Running the tool itself on FCC bulk data and scoring it was only possible for held-out P1/P2 (`tab:heldout-tool`, below); for the development cases the hand-built graphs stand in (the "hybrid" scoring decided 2026-11-19).
 
-**Planted structures** (`results/planted.md`)
-- 30 synthetic structures in a marked DB copy, each on its own synthetic licensee.
-- Shell chains (documented / named-only gap), nominees (stated / clue-only / secret), GLEIF parents (unverified / confirmed / below threshold).
-- All 30 behave as designed in all views (documented 12/12, unverified 18/18, named-upstream 17/17; 3/3 clue-only shown as "shares contact details").
-- Tests behaviour, not real-world prevalence.
+**Planted structures** (`results/planted.md`, `tab:planted`)
+- Question: does the tool find hiding patterns it is designed to find, and miss the ones it can't see?
+- 30 made-up structures planted in a marked copy of the database (`data/planted/`; every ID starts `planted:`), each on its own made-up licensee, so the real data is untouched.
+- A plant counts as *found* in a view if the hidden owner gets an ownership share above zero. Every plant's expected outcome was written down before running.
+- Three patterns, 10 plants each:
+  - *Shell chains*: the hidden owner sits 2–5 companies above the licensee. 5 have a filing at every level ("documented chain"); 5 have a gap where the top shell files nothing and only the licensee's Form 602 names the owner as an indirect holder ("named-only gap").
+  - *Nominees*: a registered holder fronts for the hidden owner. 5 have a filing saying so ("stated"); 3 leave only a shared address or contact person ("clue-only"); 2 leave no trace ("secret").
+  - *Foreign parents*: reachable only through a GLEIF record and a "possibly same" match. 6 matches unverified (score ≥ 0.9), 2 confirmed by a user, 2 below the 0.9 threshold.
+- Result: all 30 came out as expected (0 differences).
+  - Found in the documented view: 12 of 12 expected (documented chains, stated nominees, confirmed matches).
+  - Found with unverified matches: 18 of 18 (those 12 plus the 6 unverified matches).
+  - Found with named upstream parties: 17 of 17 (the 12 plus the 5 named-only gaps).
+  - Clue-only nominees: never found as owners, but all 3 are flagged as "shares contact details" with the holder, a lead for a human.
+  - Secret nominees (2) and below-threshold matches (2): missed in every view, as designed; nothing in the data points to them.
+- Limit: this checks that the walk, the views, the nominee rule and match handling work as designed. It says nothing about how often real owners hide this way.
 
 **Negative controls** (`results/negative_controls.md`, `results/negative_control_scores.md`)
 - Snapshot 2026-10-25; 88 FRNs.

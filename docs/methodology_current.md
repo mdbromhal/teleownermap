@@ -1,6 +1,6 @@
 # Methodology: current state
 
-A reference to the method as it stands (2026-12-04), organized by topic. For the dated history, including dead ends, see `docs/methodology.md`; for the reasons behind each choice, see `docs/decisions.md`. Numbers come from `results/`.
+A reference to the method as it stands (2026-12-05), organized by topic. For the dated history, including dead ends, see `docs/methodology.md`; for the reasons behind each choice, see `docs/decisions.md`. Numbers come from `results/`.
 
 ## 1. Ground truth
 
@@ -33,7 +33,7 @@ A reference to the method as it stands (2026-12-04), organized by topic. For the
 | FCC RMD | 2026-11-23 | Robocall Mitigation Database CSV export (user-downloaded) |
 | GLEIF golden copy | 2026-10-30 | LEIs, parent relationships, reporting exceptions |
 | Form 602 exhibits | — | PDFs downloaded by hand (45 pages) |
-| NANPA OCN | 2026-11-23 | Central office code assignments; staging file in the main DB, loaded in the merge variants' database copies (A, B) |
+| NANPA OCN | 2026-11-23 | Central office code assignments; in a staging file (main-database schema) for the current version, loaded into the merge variants' database copies (A, B) |
 
 **FCC ownership (Form 602)**
 - Bulk file holds almost only each filer's newest filing (15,927 filings / 15,749 filers).
@@ -81,7 +81,6 @@ A reference to the method as it stands (2026-12-04), organized by topic. For the
 - Random per-installation key, kept outside the DB.
 - Race, ethnicity, sex never stored.
 - Addresses normalized across FCC/GLEIF before hashing (region codes, street lines, country spellings).
-- Exhibit text excluded from exports by default.
 - Search shows people with state, country and roles only.
 
 ## 5. Entity matching
@@ -107,7 +106,7 @@ A reference to the method as it stands (2026-12-04), organized by topic. For the
 - Rank-1 precision at ≥0.9: org_fcc 100% (92–100), org_gleif 97% (85–99), person_fcc 84% (62–94; n=19).
 - Below 0.9, still the same entity: companies 87–92%, people 41% → threshold is conservative.
 - Recall only over pairs the blocking rules proposed.
-- Variant B (`results/merged_b/match_eval.md`): each labeled pair placed by B's own rank and score (202 of 206 still stored, 4 left out); org_fcc 100% (92–100; n=43), org_gleif 97% (86–99), person_fcc 84% (62–94); indicative, since pairs only B proposes were never labeled.
+- Variant B (`results/merged_b/match_eval.md`): each labeled pair placed by B's own rank and score (202 of 206 still stored, 4 left out); org_fcc 100% (92–100; n=43), org_gleif 97% (86–99), person_fcc 84% (62–94); below 0.9 still the same entity: 94% / 85% / 41%; indicative, since pairs only B proposes were never labeled.
 
 ## 6. Ownership model and metrics
 
@@ -165,6 +164,12 @@ A reference to the method as it stands (2026-12-04), organized by topic. For the
   - False-alarm FRNs: documented 1 (1.1%), 0 without stale filings; named-upstream 22 (25.0%: 14 stale, 5 data error, 4 unresolved, overlapping), 9 (10.2%) without stale filings.
   - 40 alarming (control, owner) pairs: 19 actual owner, 13 stale, 4 known holder, 2 family, 1 data error, 1 unresolved.
 
+**Held-out cases** (`results/case_study.md`, `tab:heldout`, `tab:heldout-tool`)
+- P1, P2, P10–P12; not used to shape any design choice; scored as a hybrid.
+- Hand-built graphs, disclosed vs full at each case's own date: unknown and public shares identical in both views for every licensee; the hidden part shows in control (P1/P2: U.S. Cellular 2 → 1 hops; P10 and P12: government official as controller only in the full view; P11: no controller found).
+- Tool run on FCC bulk data alone (snapshot 2026-10-25, no court documents) for P1/P2, scored as a checklist over 6 licensee records: U.S. Cellular reached 4/6 documented, 5/6 named-upstream; disclosed controller shown 2/6 documented, 4/6 named-upstream; equity/control mismatch 2/6 in every view.
+- Present-day filings: Carroll and Barat were transferred to U.S. Cellular in 2012.
+
 **Merge versions** (`results/merged_vs_current.md`, `tab:merge`)
 - Current, A (links loaded) and B (retrained), each in its own database copy; reports rerun per version into `results/merged_*`.
 - 8 of 10 paper tables identical; A changes only `tab:data`, B `tab:data` and `tab:match`.
@@ -181,6 +186,8 @@ A reference to the method as it stands (2026-12-04), organized by topic. For the
 - Merge comparison: `python -m teleownermap.merged_compare` → `results/merged_vs_current.md`.
 - Figures: `scripts/make_figures.py` (schema/architecture/pipeline), `scripts/make_result_figures.py` (results; numbers parsed from `results/`).
 - Library API (`teleownermap.api`): `find_entity`, `find_person`, `describe`, `ownership(entity_id, snapshot)`; read-only.
+- Phone-number lookup: `python -m teleownermap.matching.nanp lookup <number>` → the number block's OCN, same-name OCNs and unverified candidates.
+- Local web app (`webapp/`, Flask): search, entity card, owner probabilities in the three views at a chosen date, graph whose edges open their source records; read-only, per-start token; Docker setup in `SETUP.md`.
 
 ## 9. Tried and dropped (one line each; see `methodology.md`)
 

@@ -42,9 +42,13 @@ Bullet notes to write the paper's Future Work from (D10, 2026-12-04). One item p
 - **"Most suspicious licensees" ranking.** — *Deferred as a later feature.* — `decisions.md` l. 9.
 - **BODS export.** — `decisions.md` l. 17; `plan.md` Stretch (earlier items).
 - **Public site (e.g. GitHub Pages)**; self-hosted only for now. — *Hosting cost and publisher liability.* — `decisions.md` l. 10.
-- **Audit-trail export of user match confirmations.** — `plan.md` Stretch (earlier items).
+- **User review log: confirm or reject matches from the web app or library**, stored append-only and encrypted locally, exportable as an audit trail (the metrics already read the `reviews` table; nothing writes to it except the planted test). — *Not built before the deadline.* — `plan.md` Stretch (earlier items); `decisions.md`; formerly `architecture.md` layer 7.
+- **Show timing evidence in the library and web app** (command line only today). — *Not built before the deadline.* — `architecture.md` open questions.
+- **Inferred ownership links with evidence and a confidence below 1** (the metrics support them; nothing creates them). — *Not built before the deadline.* — formerly `architecture.md` layer 4.
+- **Postgres for a hosted deployment** (DuckDB only today). — *Self-hosted only for now.* — formerly `architecture.md` Data storage.
+- **Record ingestion and metric runs in the `runs` table** (only matching runs are recorded). — *Not built before the deadline.* — formerly `architecture.md` Data storage.
 - **Timing evidence from more event types** (incorporation dates, officer changes, FRN registration dates are not available from the loaded sources). — *Needs other registries.* — `ASSUMPTIONS.md` l. 13, 252; `proposed_future_methodology.md` l. 11.
-- **Short threat model** (incl. adversaries using the open method; admin can brute-force hashes). — *Marked [planned] in `architecture.md`, not written yet.* — `architecture.md` l. 126; `decisions.md` l. 54; `proposed_future_methodology.md` l. 21.
+- **Short threat model** (incl. adversaries using the open method; admin can brute-force hashes). — *Not written yet.* — `decisions.md` l. 54; `proposed_future_methodology.md` l. 21.
 - **LLM extraction / graph ML.** — *Time limit, explainability, no labeled data.* — `decisions.md` l. 44.
 
 ## Evaluation
